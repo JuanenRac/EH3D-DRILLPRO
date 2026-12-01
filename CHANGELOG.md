@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.2.7] - Pause holds the machine, Esc stops it and each run is recorded (not tried on a machine)
+
 - **The machine file takes the diameter of the router's cutter:** `cutter_mm` for every tool and `cutter_mm_tN` for tool N (0 to 20 mm, off by default); ROUTEPRO uses them to offset closed paths. 1 new test.
 - **A pause for the operator (safety):** a running job can be asked to hold; it does so at the end of the hole or path it is on, with the head clear of the board, never half way into a move. `P` on the menu screens (again to take it back, `Enter` to go on); on the classic screens `Esc` opens the INTERRUPTED window, where until now a real machine went on drilling while the question was on the screen: it now holds, says so, and `Cont.` goes on. `pause_spindle = stop` in the machine file (off by default) also stops the spindle, and going on starts it, waits for its speed and asks a second time before the head moves. Stopping works at any moment as before; a job on EH3D-SERVER cannot be paused from here. Tested on the simulator, not on a machine.
 - **A dialog no longer loses a machine connected through a node (`connection = node`):** the node stops a session it hears nothing from for 3 s (its `idle_ms`), and the program sent nothing while it waited for a tool change, the spindle confirmation or the moves of the Offset window. It now tells the node it is still there while it waits. Found by reading both programs; not tried on a machine.
