@@ -502,7 +502,10 @@ pub fn cut_tabs(points: &[(f64, f64)], tabs: &Tabs) -> Vec<Vec<(f64, f64)>> {
     let closed = points.len() >= 4
         && (points[0].0 - points[points.len() - 1].0).abs() < 1e-9
         && (points[0].1 - points[points.len() - 1].1).abs() < 1e-9;
-    if !closed || tabs.per_side == 0 || tabs.width_mm <= 0.0 {
+    // a point or a width that is not a number would make points that are not numbers: the path is left as it is
+    let finite =
+        points.iter().all(|p| p.0.is_finite() && p.1.is_finite()) && tabs.width_mm.is_finite();
+    if !closed || !finite || tabs.per_side == 0 || tabs.width_mm <= 0.0 {
         return vec![points.to_vec()];
     }
     let mut pieces: Vec<Vec<(f64, f64)>> = vec![vec![points[0]]];
@@ -825,6 +828,28 @@ mod tab_tests {
         assert!(pieces
             .iter()
             .any(|p| p.iter().any(|q| (q.0 - 20.0).abs() < 1e-6 && q.1 == 0.0)));
+    }
+
+    #[test]
+    fn a_path_with_a_point_or_a_tab_width_that_is_not_a_number_is_left_alone() {
+        let tabs = Tabs {
+            per_side: 1,
+            width_mm: 4.0,
+            placement: TabPlacement::Even,
+        };
+        for bad in [f64::INFINITY, f64::NAN, f64::NEG_INFINITY] {
+            let mut path = rectangle(100.0, 50.0);
+            path[1].0 = bad;
+            assert_eq!(cut_tabs(&path, &tabs).len(), 1);
+            let whole = rectangle(100.0, 50.0);
+            let wide = Tabs {
+                width_mm: bad,
+                ..tabs
+            };
+            assert_eq!(cut_tabs(&whole, &wide), vec![whole.clone()]);
+        }
+        // the same path with finite numbers is cut
+        assert_eq!(cut_tabs(&rectangle(100.0, 50.0), &tabs).len(), 4);
     }
 
     #[test]

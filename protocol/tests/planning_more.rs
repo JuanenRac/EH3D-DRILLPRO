@@ -512,3 +512,54 @@ fn the_cutter_of_a_tool_is_its_own_or_the_one_for_all() {
         assert_eq!(t.set(unknown, "1"), Ok(false), "{unknown}");
     }
 }
+
+#[test]
+fn a_position_that_is_not_a_number_or_is_far_too_big_is_held_to_what_a_plan_can_carry() {
+    use eh3d_drillpro_protocol::motion::MAX_PLANNED_STEPS;
+    let g = Geometry::default();
+    let most = MAX_PLANNED_STEPS;
+    // not a number is never the origin: it is the far end, so the dry run finds the course passed and the job is refused
+    assert_eq!(g.x_steps(f64::NAN), most);
+    assert_eq!(g.y_steps(f64::NAN), most);
+    assert_eq!(g.xy_steps(f64::NAN), most);
+    assert_eq!(g.x_steps(f64::INFINITY), most);
+    assert_eq!(g.y_steps(f64::NEG_INFINITY), -most);
+    assert_eq!(g.x_steps(1e300), most);
+    assert_eq!(g.x_steps(-1e300), -most);
+    // a move from one end to the other still fits a whole number, where it used to wrap around or stop the program
+    assert_eq!(
+        g.x_steps(f64::INFINITY) - g.x_steps(f64::NEG_INFINITY),
+        2 * most
+    );
+    // what is inside is as it was
+    assert_eq!(g.x_steps(25.4), 1000);
+    assert_eq!(g.x_steps(-25.4), -1000);
+}
+
+#[test]
+fn a_depth_that_is_not_finite_is_held_to_what_a_plan_can_carry_and_nothing_wraps_around() {
+    use eh3d_drillpro_protocol::motion::MAX_PLANNED_STEPS;
+    let g = Geometry::default();
+    let most = MAX_PLANNED_STEPS as u32;
+    assert_eq!(g.z_steps(f64::INFINITY), most);
+    assert_eq!(g.z_steps(1e300), most);
+    assert_eq!(g.z_steps(f64::NEG_INFINITY), 0);
+    let p = ZParams {
+        max_depth_mm: 37.3,
+        base_mm: 8.0,
+        board_mm: 1.6,
+        distance_tool_board_mm: 5.0,
+        extra_stroke_mm: f64::INFINITY,
+    };
+    let l = z_levels(&p, &g);
+    assert_eq!(l.end_steps, most);
+    assert!(l.stroke_steps <= most);
+    assert_eq!(l.travel_steps, most - l.stroke_steps);
+    // a depth that is not a number goes nowhere
+    let nan = ZParams {
+        distance_tool_board_mm: f64::NAN,
+        extra_stroke_mm: 0.0,
+        ..p
+    };
+    assert_eq!(z_levels(&nan, &g).stroke_steps, 0);
+}
