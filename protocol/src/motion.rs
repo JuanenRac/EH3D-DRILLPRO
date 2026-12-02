@@ -60,6 +60,18 @@ impl Default for Geometry {
     }
 }
 
+/// The most steps a position or a stroke is ever planned to: about a hundred metres, far past the travel of any machine. A number that is not finite, or
+/// that is far past this, is taken to it, so that a plan stays a size that can be held in memory and the dry run finds the course passed and refuses it.
+pub const MAX_PLANNED_STEPS: i32 = 4_000_000;
+
+/// A number of steps taken to what [`MAX_PLANNED_STEPS`] allows (not a number is taken to the most, never to the origin).
+fn bounded_steps(v: f64) -> i32 {
+    if v.is_nan() {
+        return MAX_PLANNED_STEPS;
+    }
+    v.clamp(-(MAX_PLANNED_STEPS as f64), MAX_PLANNED_STEPS as f64) as i32
+}
+
 impl Geometry {
     /// Geometry with the correction coefficients of the machine configuration file.
     pub fn with_correction(x: f64, y: f64, z: f64) -> Self {
@@ -98,20 +110,27 @@ impl Geometry {
     }
 
     pub fn x_steps(&self, mm: f64) -> i32 {
-        round_half_even(mm * self.steps_per_mm_xy * self.correction.0) as i32
+        bounded_steps(round_half_even(
+            mm * self.steps_per_mm_xy * self.correction.0,
+        ))
     }
 
     pub fn y_steps(&self, mm: f64) -> i32 {
-        round_half_even(mm * self.steps_per_mm_xy * self.correction.1) as i32
+        bounded_steps(round_half_even(
+            mm * self.steps_per_mm_xy * self.correction.1,
+        ))
     }
 
     /// X steps without correction; kept for callers that treat X and Y alike.
     pub fn xy_steps(&self, mm: f64) -> i32 {
-        (mm * self.steps_per_mm_xy).round() as i32
+        bounded_steps((mm * self.steps_per_mm_xy).round())
     }
 
     pub fn z_steps(&self, mm: f64) -> u32 {
-        round_half_even(mm.max(0.0) * self.steps_per_mm_z * self.correction.2) as u32
+        bounded_steps(round_half_even(
+            mm.max(0.0) * self.steps_per_mm_z * self.correction.2,
+        ))
+        .max(0) as u32
     }
 
     /// Z distance in mm of a number of steps (inverse of [`Geometry::z_steps`]).
@@ -219,7 +238,7 @@ pub const Z_DEPTH_MARGIN_MM: f64 = 0.5;
 /// ended 1 step deeper, 913).
 pub fn z_levels(p: &ZParams, g: &Geometry) -> ZLevels {
     let s = g.steps_per_mm_z * g.correction.2;
-    let trunc = |mm: f64| (mm.max(0.0) * s).floor() as u32;
+    let trunc = |mm: f64| bounded_steps((mm.max(0.0) * s).floor()).max(0) as u32;
     let stroke = trunc(p.distance_tool_board_mm + p.board_mm + p.extra_stroke_mm);
     let end = trunc(p.max_depth_mm + Z_DEPTH_MARGIN_MM - p.base_mm + p.extra_stroke_mm);
     ZLevels {

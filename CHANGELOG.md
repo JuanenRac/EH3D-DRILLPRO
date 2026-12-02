@@ -4,6 +4,9 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **A position or a depth that is not a number, or that is far too big, no longer goes to the origin or fills the memory (safety):** a coordinate that was not a number was planned as the origin, one that was infinite or enormous made a plan of billions of steps (or overflowed the move from one end to the other) before the dry run could say the course was passed. Positions and depths are now held to 4,000,000 steps (about a hundred metres), a number that is not a number is taken to the far end, and the dry run then finds the course passed and refuses the job. Everything inside the course plans exactly as before. 2 new tests; seen on the simulator only, not on a machine.
+- **A path with a point or a tab width that is not a number is left whole by the tabs of a panel,** instead of being cut into points that are not numbers. 1 new test.
+
 ## [0.2.7] - Pause holds the machine, Esc stops it and each run is recorded (not tried on a machine)
 
 - **The machine file takes the diameter of the router's cutter:** `cutter_mm` for every tool and `cutter_mm_tN` for tool N (0 to 20 mm, off by default); ROUTEPRO uses them to offset closed paths. 1 new test.
