@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **A height map that cannot level the holes refuses the job (safety):** a map with no height where the work starts or under a hole was dropped and the whole job was drilled flat without a word, and the limit `level_max_lift_mm` of the machine file was only applied to routes. Both are now refused before the job is planned, with the point, in the eight languages. 1 new test; seen on the simulator only, not on a machine.
+- **EH3D-COMMON 0.4.4** is the version the workflows build with.
 - **A position or a depth that is not a number, or that is far too big, no longer goes to the origin or fills the memory (safety):** a coordinate that was not a number was planned as the origin, one that was infinite or enormous made a plan of billions of steps (or overflowed the move from one end to the other) before the dry run could say the course was passed. Positions and depths are now held to 4,000,000 steps (about a hundred metres), a number that is not a number is taken to the far end, and the dry run then finds the course passed and refuses the job. Everything inside the course plans exactly as before. 2 new tests; seen on the simulator only, not on a machine.
 - **A path with a point or a tab width that is not a number is left whole by the tabs of a panel,** instead of being cut into points that are not numbers. 1 new test.
 

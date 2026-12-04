@@ -117,3 +117,38 @@ fn a_file_with_slots_is_not_taken_without_a_word() {
         "{error}"
     );
 }
+
+#[test]
+fn a_height_map_that_does_not_cover_the_holes_or_asks_too_much_is_refused() {
+    use eh3d_drillpro::job::{hole_lifts, LevelProblem};
+    use eh3d_drillpro::protocol::job::JobHole;
+    use eh3d_levelling::{Grid, HeightMap};
+    let holes = [JobHole {
+        tool: 1,
+        x_mm: 50.0,
+        y_mm: 20.0,
+    }];
+    let grid = || Grid::new((0.0, 0.0, 100.0, 100.0), 2, 2);
+    // no map: no correction
+    assert_eq!(hole_lifts(None, (0.0, 0.0), &holes, 2.0), Ok(Vec::new()));
+    // a map with nothing measured is not drilled flat without a word
+    let empty = HeightMap::new(grid());
+    assert_eq!(
+        hole_lifts(Some(&empty), (0.0, 0.0), &holes, 2.0),
+        Err(LevelProblem::Uncovered {
+            x_mm: 0.0,
+            y_mm: 0.0
+        })
+    );
+    // a table that climbs 0.01 mm for each mm of X
+    let mut tilted = HeightMap::flat(grid(), 0.0);
+    tilted.set(1, 1.0).unwrap();
+    tilted.set(3, 1.0).unwrap();
+    let lifts = hole_lifts(Some(&tilted), (0.0, 0.0), &holes, 2.0).unwrap();
+    assert!((lifts[0] - 0.5).abs() < 1e-9, "{lifts:?}");
+    assert!(matches!(
+        hole_lifts(Some(&tilted), (0.0, 0.0), &holes, 0.1),
+        Err(LevelProblem::TooBig { .. })
+    ));
+    assert!(hole_lifts(Some(&tilted), (0.0, 0.0), &holes, f64::NAN).is_err());
+}

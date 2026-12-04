@@ -732,6 +732,54 @@ pub fn select_holes(
     }
 }
 
+/// Why a height map cannot be used for the holes of a job.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum LevelProblem {
+    /// The map has no height at this point (mm of the machine): the work starts there or a hole is there.
+    Uncovered { x_mm: f64, y_mm: f64 },
+    /// The map asks more correction of Z at this point than the machine file allows (`level_max_lift_mm`).
+    TooBig { x_mm: f64, y_mm: f64, lift_mm: f64 },
+}
+
+/// The correction of Z of each hole on a table that was measured: the height of the table under it less the height where the work starts (`offset_mm`). With no map
+/// there is none (an empty list). A map with no height where the work starts or under a hole is refused instead of drilling flat without a word, and so is a correction
+/// that is not a number or is larger than `max_lift_mm`.
+pub fn hole_lifts(
+    table: Option<&eh3d_levelling::HeightMap>,
+    offset_mm: (f64, f64),
+    holes: &[crate::protocol::job::JobHole],
+    max_lift_mm: f64,
+) -> Result<Vec<f64>, LevelProblem> {
+    let Some(table) = table else {
+        return Ok(Vec::new());
+    };
+    if holes.is_empty() {
+        return Ok(Vec::new());
+    }
+    let height = |x_mm: f64, y_mm: f64| {
+        table
+            .height_at(x_mm, y_mm)
+            .ok_or(LevelProblem::Uncovered { x_mm, y_mm })
+    };
+    let reference = height(offset_mm.0, offset_mm.1)?;
+    holes
+        .iter()
+        .map(|h| {
+            let (x_mm, y_mm) = (h.x_mm + offset_mm.0, h.y_mm + offset_mm.1);
+            let lift_mm = height(x_mm, y_mm)? - reference;
+            if lift_mm.is_finite() && max_lift_mm.is_finite() && lift_mm.abs() <= max_lift_mm {
+                Ok(lift_mm)
+            } else {
+                Err(LevelProblem::TooBig {
+                    x_mm,
+                    y_mm,
+                    lift_mm,
+                })
+            }
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tab_tests {
     use super::*;
