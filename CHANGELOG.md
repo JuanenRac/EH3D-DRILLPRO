@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.2.8] - Unread or doubtful input no longer reaches the machine: layers, outlines, height maps and travel are checked
+
 - **The test count of the documents** is brought up to date.
 - **A height map that cannot level the holes refuses the job (safety):** a map with no height where the work starts or under a hole was dropped and the whole job was drilled flat without a word, and the limit `level_max_lift_mm` of the machine file was only applied to routes. Both are now refused before the job is planned, with the point, in the eight languages. 1 new test; seen on the simulator only, not on a machine.
 - **EH3D-COMMON 0.4.4** is the version the workflows build with.
