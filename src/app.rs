@@ -797,13 +797,7 @@ impl App {
                 spindle_rpm: t.spindle_rpm,
             })
             .collect();
-        let lifts: Option<Vec<f64>> = self.job_options.table.as_ref().and_then(|t| {
-            let reference = t.height_at(offset.0, offset.1)?;
-            job_holes
-                .iter()
-                .map(|h| Some(t.height_at(h.x_mm + offset.0, h.y_mm + offset.1)? - reference))
-                .collect()
-        });
+        let lifts = self.level_lifts(&job_holes, offset)?;
         let mut used: Vec<u8> = job_holes.iter().map(|h| h.tool).collect();
         used.sort_unstable();
         used.dedup();
@@ -813,7 +807,7 @@ impl App {
             &self.job_machine(),
             &tools,
             &job_holes,
-            lifts.as_deref().unwrap_or(&[]),
+            &lifts,
             rack.as_ref(),
         );
         let summary = crate::summary::build(
@@ -850,6 +844,27 @@ impl App {
         }
         out.extend(summary.lines(self.lang));
         Ok((out, summary.within_course()))
+    }
+
+    /// The correction of Z of each hole from the height map (see [`crate::job::hole_lifts`]), or what to tell the person when the map cannot be used.
+    fn level_lifts(&self, holes: &[JobHole], offset: (f64, f64)) -> Result<Vec<f64>, String> {
+        let max = self.connection.tuning.level_max_lift_mm;
+        crate::job::hole_lifts(self.job_options.table.as_ref(), offset, holes, max).map_err(|why| {
+            match why {
+                crate::job::LevelProblem::Uncovered { x_mm, y_mm } => format!(
+                    "{} (X {x_mm:.1} Y {y_mm:.1} mm)",
+                    tr(self.lang, Text::LevelUncovered)
+                ),
+                crate::job::LevelProblem::TooBig {
+                    x_mm,
+                    y_mm,
+                    lift_mm,
+                } => format!(
+                    "{} (X {x_mm:.1} Y {y_mm:.1} mm: {lift_mm:.2} / {max:.2} mm)",
+                    tr(self.lang, Text::LevelTooBig)
+                ),
+            }
+        })
     }
 
     pub(crate) fn start(&mut self) {
@@ -932,13 +947,13 @@ impl App {
             return;
         }
         // on a table that was measured, each hole has the height of the table under it, from the place the work starts
-        let lifts: Option<Vec<f64>> = self.job_options.table.as_ref().and_then(|t| {
-            let reference = t.height_at(offset.0, offset.1)?;
-            job_holes
-                .iter()
-                .map(|h| Some(t.height_at(h.x_mm + offset.0, h.y_mm + offset.1)? - reference))
-                .collect()
-        });
+        let lifts = match self.level_lifts(&job_holes, offset) {
+            Ok(lifts) => lifts,
+            Err(why) => {
+                self.error = Some(why);
+                return;
+            }
+        };
         let mut used: Vec<u8> = job_holes.iter().map(|h| h.tool).collect();
         used.sort_unstable();
         used.dedup();
@@ -954,7 +969,7 @@ impl App {
             &self.job_machine(),
             &tools,
             &job_holes,
-            lifts.as_deref().unwrap_or(&[]),
+            &lifts,
             rack.as_ref(),
         );
         let progress =
