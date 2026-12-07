@@ -103,6 +103,24 @@
    "type": 133,
    "payload": "01",
    "frame": "b585010001acc2"
+  },
+  {
+   "name": "hello_mac_for_token_secret_and_nonce_0_to_15",
+   "type": 10,
+   "payload": "509220c4ea072981d0028076109905d22a096eb1c3602868de5bbfc2b4d41b0c",
+   "frame": "b50a2000509220c4ea072981d0028076109905d22a096eb1c3602868de5bbfc2b4d41b0cd78e"
+  },
+  {
+   "name": "sealed_arm_counter_1_for_token_secret_and_nonce_0_to_15",
+   "type": 11,
+   "payload": "01000000025a4ac94510cca3165a189ea55a41c7cc",
+   "frame": "b50b150001000000025a4ac94510cca3165a189ea55a41c7cce806"
+  },
+  {
+   "name": "challenge_with_nonce_0_to_15",
+   "type": 134,
+   "payload": "000102030405060708090a0b0c0d0e0f",
+   "frame": "b5861000000102030405060708090a0b0c0d0e0f6a66"
   }
  ],
  "damaged": [

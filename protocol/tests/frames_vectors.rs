@@ -103,3 +103,28 @@ fn damaged_streams_give_the_good_frames_and_count_the_damage() {
         );
     }
 }
+
+#[test]
+fn the_proof_of_the_token_and_the_seal_are_the_ones_of_the_node() {
+    use eh3d_drillpro_protocol::link_auth::{hello_mac, open, seal, session_key};
+    let vector = |name: &str| {
+        objects("vectors")
+            .into_iter()
+            .find(|v| text_of(v, "name") == name)
+            .unwrap_or_else(|| panic!("no vector {name}"))
+    };
+    let nonce: [u8; 16] = core::array::from_fn(|i| i as u8);
+    let challenge = vector("challenge_with_nonce_0_to_15");
+    assert_eq!(hex(&text_of(&challenge, "payload")), nonce.to_vec());
+    let proof = vector("hello_mac_for_token_secret_and_nonce_0_to_15");
+    assert_eq!(
+        hello_mac("secret", &nonce).to_vec(),
+        hex(&text_of(&proof, "payload"))
+    );
+    let key = session_key("secret", &nonce);
+    let sealed = vector("sealed_arm_counter_1_for_token_secret_and_nonce_0_to_15");
+    let payload = hex(&text_of(&sealed, "payload"));
+    assert_eq!(seal(&key, 1, 0x02, &[]), payload);
+    assert_eq!(open(&key, 1, &payload), Some((0x02, Vec::new())));
+    assert_eq!(open(&key, 2, &payload), None);
+}

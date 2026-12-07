@@ -18,6 +18,7 @@ pub mod faulty;
 pub mod homing;
 pub mod job;
 pub mod latches;
+pub mod link_auth;
 pub mod motion;
 #[cfg(feature = "node")]
 pub mod node;

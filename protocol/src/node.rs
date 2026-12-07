@@ -14,10 +14,14 @@ use std::io::{self, Read, Write};
 use std::net::{TcpStream, ToSocketAddrs};
 use std::time::{Duration, Instant};
 
+use crate::link_auth;
 use crate::{ModemStatus, Transport};
 
 pub const SYNC: u8 = 0xB5;
 pub const MAX_PAYLOAD: usize = 2048;
+
+/// How long the program waits for the Challenge of the node after connecting: the node sends it at once.
+pub const CHALLENGE_WAIT: Duration = Duration::from_secs(2);
 
 /// How long the connection to the node may take: a node that is off or has another address must not leave the program waiting for the system's own limit (a minute or two).
 pub const CONNECT_TIMEOUT: Duration = Duration::from_secs(3);
@@ -33,11 +37,14 @@ pub mod kind {
     pub const PING: u8 = 0x07;
     pub const SPINDLE: u8 = 0x08;
     pub const STOP_ON_HOME: u8 = 0x09;
+    pub const HELLO_MAC: u8 = 0x0A;
+    pub const SEALED: u8 = 0x0B;
     pub const INFO: u8 = 0x81;
     pub const STATUS: u8 = 0x82;
     pub const RX: u8 = 0x83;
     pub const ERROR: u8 = 0x84;
     pub const HOME_SEEN: u8 = 0x85;
+    pub const CHALLENGE: u8 = 0x86;
 }
 
 pub fn crc16(data: &[u8]) -> u16 {
@@ -146,6 +153,9 @@ fn error_text(code: u8) -> &'static str {
         9 => "the spindle must stop before it can turn the other way",
         10 => "the spindle was stopped too recently to turn the other way",
         11 => "the node is finishing the job it holds and takes nothing new",
+        12 => "the node asks for the proof of the token and refuses it in the clear",
+        13 => "a sealed frame had a wrong tag or counter and the node closed the link",
+        14 => "the node took a frame in the clear in a sealed session",
         _ => "unknown error",
     }
 }
@@ -180,11 +190,26 @@ pub struct NodeTransport {
     rx: Vec<u8>,
     error: Option<u8>,
     last_tx: Instant,
+    /// The key of this session and the counter of the next sealed frame, once the token was proved with HelloMac.
+    seal: Option<([u8; 32], u32)>,
+    challenge: Option<[u8; link_auth::NONCE_BYTES]>,
 }
 
 impl NodeTransport {
-    /// Opens the link and logs in. The machine stays disarmed until [`NodeTransport::arm`].
+    /// Opens the link and logs in with the proof of the token (the token itself never travels). The machine stays disarmed until
+    /// [`NodeTransport::arm`].
     pub fn connect(addr: impl ToSocketAddrs, token: &str) -> io::Result<Self> {
+        Self::connect_with(addr, token, false)
+    }
+
+    /// Like [`NodeTransport::connect`]; with `allow_plain_token` (the `node_plain_token` key of the machine file, off by default) a node
+    /// that sends no Challenge (a firmware older than the proof of the token) gets the token in the clear, as before. Anybody who listens
+    /// to the network can then read the token: a setting for a bench, or until the node is updated.
+    pub fn connect_with(
+        addr: impl ToSocketAddrs,
+        token: &str,
+        allow_plain_token: bool,
+    ) -> io::Result<Self> {
         let stream = connect_stream(addr, CONNECT_TIMEOUT)?;
         stream.set_nodelay(true)?;
         stream.set_read_timeout(Some(Duration::from_millis(20)))?;
@@ -215,8 +240,30 @@ impl NodeTransport {
             rx: Vec::new(),
             error: None,
             last_tx: Instant::now(),
+            seal: None,
+            challenge: None,
         };
-        t.send(kind::HELLO, token.as_bytes())?;
+        // the node sends its Challenge as soon as the connection opens
+        let wait = Instant::now() + CHALLENGE_WAIT;
+        while t.challenge.is_none() && Instant::now() < wait {
+            t.pump()?;
+        }
+        match t.challenge {
+            Some(nonce) if !token.is_empty() => {
+                t.send(kind::HELLO_MAC, &link_auth::hello_mac(token, &nonce))?;
+                t.seal = Some((link_auth::session_key(token, &nonce), 1));
+            }
+            // a node with open control has no token to prove: an empty Hello carries no secret
+            _ if token.is_empty() => t.send(kind::HELLO, &[])?,
+            None if allow_plain_token => t.send(kind::HELLO, token.as_bytes())?,
+            None => {
+                return Err(io::Error::new(
+                    io::ErrorKind::PermissionDenied,
+                    "the node sent no challenge, so the token cannot be proved without sending it: update the firmware of the node,                      or set node_plain_token = on in the machine file while it is not updated",
+                ))
+            }
+            Some(_) => unreachable!("an empty token is handled above"),
+        }
         let deadline = Instant::now() + Duration::from_secs(3);
         let mut got_info = false;
         while !got_info && Instant::now() < deadline {
@@ -312,9 +359,27 @@ impl NodeTransport {
         (self.queue_fill, self.node_sent)
     }
 
+    /// Whether this session was opened with the proof of the token, so every frame goes sealed.
+    pub fn sealed(&self) -> bool {
+        self.seal.is_some()
+    }
+
     fn send(&mut self, kind: u8, payload: &[u8]) -> io::Result<()> {
-        let frame = encode(kind, payload)
-            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "payload too long"))?;
+        let frame = match self.seal.as_mut() {
+            Some((key, counter)) => {
+                if payload.len() + link_auth::SEAL_OVERHEAD > MAX_PAYLOAD {
+                    return Err(io::Error::new(
+                        io::ErrorKind::InvalidInput,
+                        "payload too long",
+                    ));
+                }
+                let sealed = link_auth::seal(key, *counter, kind, payload);
+                *counter = counter.wrapping_add(1);
+                encode(kind::SEALED, &sealed)
+            }
+            None => encode(kind, payload),
+        }
+        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "payload too long"))?;
         self.stream.write_all(&frame)?;
         self.last_tx = Instant::now();
         Ok(())
@@ -388,6 +453,11 @@ impl NodeTransport {
                 }
                 kind::RX => self.rx.extend_from_slice(&f.payload),
                 kind::ERROR if !f.payload.is_empty() => self.error = Some(f.payload[0]),
+                kind::CHALLENGE if f.payload.len() == link_auth::NONCE_BYTES => {
+                    let mut nonce = [0u8; link_auth::NONCE_BYTES];
+                    nonce.copy_from_slice(&f.payload);
+                    self.challenge.get_or_insert(nonce);
+                }
                 _ => {}
             }
         }

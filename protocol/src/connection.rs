@@ -7,6 +7,7 @@
 //! usb_port = COM8           # a USB to RS-232 adapter
 //! node_address = 192.168.0.50:5800
 //! node_token = the-access-token-set-in-the-node
+//! node_plain_token = off    # on only for a node whose firmware cannot prove the token yet: the token then goes in the clear
 //! # Tuning of the reference run (all optional; see docs/machine.cfg.example for every value and its default):
 //! sound_finish = default    # off | default | the path of a WAV file: a sound when the job ends
 //! sound_tool_change = off   # the same for the sound when the machine asks for a tool
@@ -95,6 +96,9 @@ pub struct ConnectionConfig {
     pub usb_port: String,
     pub node_address: String,
     pub node_token: String,
+    /// Send the token of the node in the clear when the node sends no Challenge (`node_plain_token`, off by default): only for a node whose
+    /// firmware is older than the proof of the token, since anybody on the network can then read the token.
+    pub node_plain_token: bool,
     /// The EH3D server (`connection = server`): its address, the token of this program and the id of the machine the job is for.
     pub server_address: String,
     pub server_token: String,
@@ -142,6 +146,7 @@ impl Default for ConnectionConfig {
             usb_port: usb.into(),
             node_address: String::new(),
             node_token: String::new(),
+            node_plain_token: false,
             server_address: String::new(),
             server_token: String::new(),
             server_machine: String::new(),
@@ -198,6 +203,18 @@ pub fn parse(text: &str) -> Result<ConnectionConfig, String> {
             "usb_port" => c.usb_port = value,
             "node_address" => c.node_address = value,
             "node_token" => c.node_token = value,
+            "node_plain_token" => {
+                c.node_plain_token = match value.to_ascii_lowercase().as_str() {
+                    "on" | "true" | "yes" | "1" => true,
+                    "off" | "false" | "no" | "0" => false,
+                    _ => {
+                        return Err(format!(
+                            "line {}: node_plain_token must be on or off, not '{value}'",
+                            n + 1
+                        ))
+                    }
+                }
+            }
             "server_address" => c.server_address = value,
             "server_token" => c.server_token = value,
             "server_machine" => c.server_machine = value,
@@ -368,7 +385,7 @@ impl ConnectionConfig {
             Kind::Demo => Ok(Box::new(Simulator::default())),
             Kind::Rs232 => open_serial(&self.rs232_port),
             Kind::Usb => open_serial(&self.usb_port),
-            Kind::Node => open_node(&self.node_address, &self.node_token),
+            Kind::Node => open_node(&self.node_address, &self.node_token, self.node_plain_token),
             Kind::Server => Err(io::Error::new(
                 io::ErrorKind::Unsupported,
                 "a job on the server runs through the server, not through a link of this program",
@@ -391,20 +408,20 @@ fn open_serial(_port: &str) -> io::Result<Box<dyn Transport + Send>> {
 }
 
 #[cfg(feature = "node")]
-fn open_node(address: &str, token: &str) -> io::Result<Box<dyn Transport + Send>> {
+fn open_node(address: &str, token: &str, plain: bool) -> io::Result<Box<dyn Transport + Send>> {
     if address.is_empty() {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
             "node_address is not set in the connection file",
         ));
     }
-    Ok(Box::new(crate::node::NodeTransport::connect(
-        address, token,
+    Ok(Box::new(crate::node::NodeTransport::connect_with(
+        address, token, plain,
     )?))
 }
 
 #[cfg(not(feature = "node"))]
-fn open_node(_address: &str, _token: &str) -> io::Result<Box<dyn Transport + Send>> {
+fn open_node(_address: &str, _token: &str, _plain: bool) -> io::Result<Box<dyn Transport + Send>> {
     Err(io::Error::new(
         io::ErrorKind::Unsupported,
         "this build has no node support",

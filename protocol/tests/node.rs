@@ -9,6 +9,7 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use eh3d_drillpro_protocol::link_auth;
 use eh3d_drillpro_protocol::node::{connect_stream, crc16, encode, kind, Decoder, NodeTransport};
 use eh3d_drillpro_protocol::Transport;
 
@@ -63,7 +64,8 @@ fn decoder_handles_split_garbage_and_damaged_frames() {
 struct FakeNode {
     addr: SocketAddr,
     received: Arc<Mutex<Vec<u8>>>,
-    seen: Arc<Mutex<Vec<u8>>>, // the kinds of frames received, in order
+    seen: Arc<Mutex<Vec<u8>>>, // the kinds of frames received, in order (the frames a seal carries, opened)
+    outer: Arc<Mutex<Vec<u8>>>, // the kinds of frames as they came on the wire
     stop: Arc<AtomicBool>,
     handle: Option<thread::JoinHandle<()>>,
 }
@@ -77,18 +79,31 @@ impl Drop for FakeNode {
     }
 }
 
-/// A stand-in for the node: logs in with `token`, reports `capacity`, takes Write bytes only while armed and
-/// answers every Write with a Status that says everything has been sent.
+/// A stand-in for the node: sends a Challenge, takes the proof of `token` (HelloMac) and then only sealed frames, reports
+/// `capacity`, takes Write bytes only while armed and answers every Write with a Status that says everything has been sent.
 fn fake_node(token: &'static str, capacity: u32) -> FakeNode {
+    fake_node_with(token, capacity, true)
+}
+
+/// The same; with `challenge` false it is a node of an older firmware: no Challenge, and the token in the clear (Hello).
+fn fake_node_with(token: &'static str, capacity: u32, challenge: bool) -> FakeNode {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let addr = listener.local_addr().unwrap();
     let received = Arc::new(Mutex::new(Vec::new()));
     let seen = Arc::new(Mutex::new(Vec::new()));
     let stop = Arc::new(AtomicBool::new(false));
-    let (rc, sn, st) = (received.clone(), seen.clone(), stop.clone());
+    let outer = Arc::new(Mutex::new(Vec::new()));
+    let (rc, sn, st, ou) = (received.clone(), seen.clone(), stop.clone(), outer.clone());
     let handle = thread::spawn(move || {
         let (mut s, _) = listener.accept().unwrap();
         s.set_read_timeout(Some(Duration::from_millis(20))).unwrap();
+        let nonce: [u8; 16] = core::array::from_fn(|i| (i as u8) ^ 0x5a);
+        if challenge {
+            s.write_all(&encode(kind::CHALLENGE, &nonce).unwrap())
+                .unwrap();
+        }
+        let mut key: Option<[u8; 32]> = None;
+        let mut counter = 1u32;
         let mut d = Decoder::default();
         let (mut authed, mut armed) = (false, false);
         let status = |sent: usize, armed: bool| {
@@ -106,17 +121,52 @@ fn fake_node(token: &'static str, capacity: u32) -> FakeNode {
                 Ok(n) => d.feed(&buf[..n]),
                 Err(_) => {}
             }
-            while let Some(f) = d.next_frame() {
+            while let Some(mut f) = d.next_frame() {
+                ou.lock().unwrap().push(f.kind);
+                if let Some(k) = key {
+                    // a sealed session: everything comes sealed, with the next counter, or the link is closed
+                    match (f.kind, link_auth::open(&k, counter, &f.payload)) {
+                        (kind::SEALED, Some((inner, payload))) => {
+                            counter += 1;
+                            f.kind = inner;
+                            f.payload = payload;
+                        }
+                        (kind::SEALED, None) => {
+                            s.write_all(&encode(kind::ERROR, &[13]).unwrap()).unwrap();
+                            return;
+                        }
+                        _ => {
+                            s.write_all(&encode(kind::ERROR, &[14]).unwrap()).unwrap();
+                            continue;
+                        }
+                    }
+                }
                 sn.lock().unwrap().push(f.kind);
+                let info = |s: &mut std::net::TcpStream, armed: bool| {
+                    let mut p = vec![0, 0, 1];
+                    p.extend(38_400u32.to_le_bytes());
+                    p.extend(capacity.to_le_bytes());
+                    s.write_all(&encode(kind::INFO, &p).unwrap()).unwrap();
+                    s.write_all(&status(0, armed)).unwrap();
+                };
                 match f.kind {
+                    kind::HELLO_MAC if challenge && !authed => {
+                        if f.payload == link_auth::hello_mac(token, &nonce) {
+                            authed = true;
+                            key = Some(link_auth::session_key(token, &nonce));
+                            info(&mut s, armed);
+                        } else {
+                            s.write_all(&encode(kind::ERROR, &[2]).unwrap()).unwrap();
+                        }
+                    }
+                    // the newer node takes the token in the clear only from an open node's empty Hello
+                    kind::HELLO if challenge => {
+                        s.write_all(&encode(kind::ERROR, &[12]).unwrap()).unwrap();
+                    }
                     kind::HELLO => {
                         if f.payload == token.as_bytes() {
                             authed = true;
-                            let mut p = vec![0, 0, 1];
-                            p.extend(38_400u32.to_le_bytes());
-                            p.extend(capacity.to_le_bytes());
-                            s.write_all(&encode(kind::INFO, &p).unwrap()).unwrap();
-                            s.write_all(&status(0, armed)).unwrap();
+                            info(&mut s, armed);
                         } else {
                             s.write_all(&encode(kind::ERROR, &[2]).unwrap()).unwrap();
                         }
@@ -153,6 +203,7 @@ fn fake_node(token: &'static str, capacity: u32) -> FakeNode {
         addr,
         received,
         seen,
+        outer,
         stop,
         handle: Some(handle),
     }
@@ -328,4 +379,63 @@ fn a_pause_the_machine_needs_is_not_cut_short_when_the_node_has_put_the_byte_out
         thread::sleep(Duration::from_millis(10));
     }
     assert_eq!(node.received.lock().unwrap().as_slice(), [0x90, 0x9F]);
+}
+
+#[test]
+fn the_token_is_proved_and_never_sent_and_every_later_frame_goes_sealed() {
+    let node = fake_node("secret", 4096);
+    let mut t = NodeTransport::connect(node.addr, "secret").unwrap();
+    assert!(t.sealed());
+    t.arm().unwrap();
+    t.write_bytes(&[1, 2, 3]).unwrap();
+    t.sleep_us(100_000);
+    assert_eq!(*node.received.lock().unwrap(), vec![1, 2, 3]);
+    // the first frame is the proof, every frame after it is sealed (the stand-in opened them with the counter it expected)
+    let outer = node.outer.lock().unwrap().clone();
+    assert_eq!(outer[0], kind::HELLO_MAC);
+    assert!(
+        outer.len() >= 3 && outer[1..].iter().all(|k| *k == kind::SEALED),
+        "{outer:?}"
+    );
+    let seen = node.seen.lock().unwrap().clone();
+    assert!(!seen.contains(&kind::HELLO), "{seen:?}");
+    assert!(
+        seen.contains(&kind::ARM) && seen.contains(&kind::WRITE),
+        "{seen:?}"
+    );
+}
+
+#[test]
+fn a_wrong_token_gives_a_wrong_proof_and_is_refused() {
+    let node = fake_node("secret", 4096);
+    let err = NodeTransport::connect(node.addr, "nope")
+        .err()
+        .expect("must fail");
+    assert_eq!(err.kind(), std::io::ErrorKind::PermissionDenied);
+    assert!(err.to_string().contains("bad token"), "{err}");
+}
+
+#[test]
+fn a_node_without_a_challenge_does_not_get_the_token_unless_the_setting_allows_it() {
+    let node = fake_node_with("secret", 4096, false);
+    let err = NodeTransport::connect(node.addr, "secret")
+        .err()
+        .expect("must fail");
+    assert_eq!(err.kind(), std::io::ErrorKind::PermissionDenied);
+    assert!(err.to_string().contains("node_plain_token"), "{err}");
+    assert!(node.seen.lock().unwrap().is_empty(), "nothing was sent");
+    drop(node);
+    // the bench setting: the old greeting, unsealed
+    let node = fake_node_with("secret", 4096, false);
+    let t = NodeTransport::connect_with(node.addr, "secret", true).unwrap();
+    assert!(!t.sealed());
+    assert_eq!(*node.seen.lock().unwrap(), vec![kind::HELLO]);
+}
+
+#[test]
+fn with_a_challenge_the_proof_is_used_even_when_the_clear_token_is_allowed() {
+    // the setting does not matter when the node sends a Challenge: the proof is always used
+    let node = fake_node("secret", 4096);
+    let t = NodeTransport::connect_with(node.addr, "secret", true).unwrap();
+    assert!(t.sealed());
 }

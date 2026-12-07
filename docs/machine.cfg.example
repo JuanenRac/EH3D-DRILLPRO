@@ -20,6 +20,9 @@ rs232_port = COM1
 usb_port = COM8
 node_address = 192.168.0.50:5800
 node_token = the-access-token-set-in-the-node
+# The node proves the token without sending it (a challenge and an HMAC). on: a node whose firmware is older than that gets the token
+# in the clear, which anybody on the network can read; a bench setting, or until the node is updated.
+node_plain_token = off
 # server  the EH3D server: the program sends it the job and follows it; the server runs it on the machine's node.
 # server_address is host:port; server_token is the token the server's administrator made for this program; server_machine is the id of the machine there.
 server_address = 192.168.0.200:18200

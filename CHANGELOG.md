@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **The token of the node never travels (safety):** the link to the EH3D-NODE-BUNGARD answers the Challenge of the node with the HMAC proof of the token and seals every later frame with a key of the session and a counter (HelloMac and Sealed, the same vectors as the node). A node that sends no Challenge is refused unless the machine file says `node_plain_token = on` (off by default). The three new refusals of the node are explained. 8 new tests; seen against a stand-in node only, not on the machine.
 - **The README says plainly when the machine is armed:** the program arms the machine as soon as it is connected; what proves the behaviour is the recorded sessions and the golden tests, and it has not been confirmed on a real machine yet.
 - **The test of local drill files no longer passes in silence:** without `EH3D_LOCAL_DATA`, or with a folder that does not exist, it says `SKIPPED` and why, and a run prints how many files it read.
 
