@@ -67,13 +67,18 @@ fn machine_config() {
     assert_eq!(c.values[c.values.len() - 1], "2");
 }
 
-/// Parses every `.NCD` under the folder named by `EH3D_LOCAL_DATA`, when that variable is set.
+/// Parses every `.NCD` under the folder named by `EH3D_LOCAL_DATA`, when that variable is set; without it, or when the folder is
+/// missing, the test says `SKIPPED` and why. A run prints one `CORPUS-COUNT` line with the files it read.
 #[test]
 fn all_real_world_ncd_files_parse() {
     let Some(root) = std::env::var_os("EH3D_LOCAL_DATA").map(std::path::PathBuf::from) else {
+        println!("SKIPPED: all_real_world_ncd_files_parse needs EH3D_LOCAL_DATA");
         return;
     };
     if !root.exists() {
+        println!(
+            "SKIPPED: all_real_world_ncd_files_parse: the folder of EH3D_LOCAL_DATA does not exist"
+        );
         return;
     }
     let mut stack = vec![root];
@@ -96,7 +101,10 @@ fn all_real_world_ncd_files_parse() {
             }
         }
     }
-    eprintln!("parsed {ok} files, {} failures", bad.len());
+    println!(
+        "CORPUS-COUNT all_real_world_ncd_files_parse read={} unreadable=0",
+        ok + bad.len()
+    );
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 

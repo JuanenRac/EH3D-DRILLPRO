@@ -4,6 +4,9 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **The README says plainly when the machine is armed:** the program arms the machine as soon as it is connected; what proves the behaviour is the recorded sessions and the golden tests, and it has not been confirmed on a real machine yet.
+- **The test of local drill files no longer passes in silence:** without `EH3D_LOCAL_DATA`, or with a folder that does not exist, it says `SKIPPED` and why, and a run prints how many files it read.
+
 ## [0.2.8] - Unread or doubtful input no longer reaches the machine: layers, outlines, height maps and travel are checked
 
 - **The test count of the documents** is brought up to date.

@@ -31,8 +31,16 @@ rules, the drivers latch, the spindle start/stop sequence and its timing, and th
 NOT verified on a real machine: that the bytes make the real hardware move as expected, the
 homing behaviour with real limit switches, the aux output (vacuum), and the speed values.
 For that reason `Machine::run` fails with `MachineError::NotArmed` unless the caller passes
-`Verified { bit_map: true, geometry: true }` to `arm`, which should only happen after
-step-by-step validation on the real machine.
+`Verified { bit_map: true, geometry: true }` to `arm`.
+
+What the applications do with it: EH3D-DRILLPRO (and EH3D-ROUTEPRO and EH3D-BUNGARD-GUI, which
+use its runner) arm the machine with `Verified::all()` as soon as they connect over a real
+connection. The real connection in the machine file is the operator's statement that the machine
+is ready; there is no separate step in which the operator declares the bit map and the geometry
+verified. The evidence behind the bytes is the one above (the recordings of the original program in
+an emulator, encoded in the `golden` tests); the points listed as not verified on a real machine
+are still open, so keep the precautions of the main README (tool out, a hand on the power switch,
+`Esc` ready).
 
 Inputs: the single line RI is the home / limit switch signal (all axis switches share it) and DCD
 is the machine fault line. Aux output: bit 5 of latch A (`latches::A_AUX`, 500 ms settling).
@@ -50,7 +58,7 @@ let mut m = Machine::new(Simulator::default());
 m.connect()?;
 let plan = rapid_xy((0.0, 0.0), (10.0, 5.0), &Geometry::default());
 assert!(m.run(&plan).is_err());          // not armed: refused
-m.arm(Verified::all())?;                 // only after verifying the machine
+m.arm(Verified::all())?;                 // the caller states that the machine is ready
 m.run(&plan)?;
 # Ok::<(), Box<dyn std::error::Error>>(())
 ```
