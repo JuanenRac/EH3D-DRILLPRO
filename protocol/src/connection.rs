@@ -551,7 +551,7 @@ mod machine_file_tests {
         let mut c = ConnectionConfig::default();
         assert!(!update_machine_file("", &c.machine_file_pairs()).contains("node_address"));
         c.kind = Kind::Server;
-        c.server_address = "192.168.0.180:18200".into();
+        c.server_address = "10.20.30.40:18200".into();
         c.server_machine = "bench-1".into();
         let back = parse(&update_machine_file("", &c.machine_file_pairs())).unwrap();
         assert_eq!(

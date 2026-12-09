@@ -96,7 +96,7 @@ fn the_connection_is_chosen_in_the_config_window_and_written_into_the_machine_fi
     for _ in 0..3 {
         a.handle(Input::BackTab);
     }
-    type_in(&mut a, "192.168.0.180:18200");
+    type_in(&mut a, "10.20.30.40:18200");
     for _ in 0..3 {
         a.handle(Input::Tab);
     }
@@ -121,7 +121,7 @@ fn the_connection_is_chosen_in_the_config_window_and_written_into_the_machine_fi
             saved.server_address.as_str(),
             saved.server_machine.as_str()
         ),
-        (Kind::Server, "192.168.0.180:18200", "bench-1")
+        (Kind::Server, "10.20.30.40:18200", "bench-1")
     );
     let text = std::fs::read_to_string(&file).unwrap();
     assert!(
@@ -187,7 +187,7 @@ fn a_server_that_is_not_local_or_private_gets_a_visible_warning_about_the_token(
 fn a_local_or_private_server_gets_no_warning() {
     for address in [
         "127.0.0.1:18200",
-        "192.168.0.180:18200",
+        "10.20.30.40:18200",
         "10.1.2.3:18200",
         "cm5.local:18200",
     ] {
