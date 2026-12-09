@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - protocol/examples/drivers_probe.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! Switches the stepper drivers on (latch byte 0xD0) and listens to the machine inputs while they are
 //! on, then switches them off (0xC0). It sends NO step bytes, so nothing moves, but the motors are
 //! energised and hold their position while the probe runs.

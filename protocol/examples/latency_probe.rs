@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - protocol/examples/latency_probe.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! Measures how long the serial driver takes to answer the calls DOSBox-X makes every emulated
 //! millisecond with a real port: reading the modem lines and asking how many bytes are waiting.
 //! Read-only: it sends nothing and keeps DTR low.

@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - src/gui.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! egui front end shared by DRILLPRO and ROUTEPRO: draws the 80x25 text-mode screen of a [`TextApp`].
 
 use std::path::PathBuf;

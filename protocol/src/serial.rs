@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - protocol/src/serial.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! Real serial port transport (feature `serial`). Not validated against hardware yet, except for the
 //! handshake and reading the input lines, which were tried on the real machine.
 

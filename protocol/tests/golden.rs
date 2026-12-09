@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - protocol/tests/golden.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! Reference values captured from the ORIGINAL program running in an emulator, with the machine
 //! configuration of the capture: correction coefficients X 0.9992, Y 0.9998, Z 0.8988.
 //! Each assertion states what was seen on the serial line.

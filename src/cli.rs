@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - src/cli.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The command line shared by the programs and their front ends (window and console).
 
 use std::path::PathBuf;

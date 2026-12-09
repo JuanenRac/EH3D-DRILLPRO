@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - protocol/examples/raw_probe.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! Sends ONE byte value a number of times, one byte per step with the PC clock making the pauses, to find out what the bits of
 //! a movement byte do on the real machine. The drivers are on while it runs and off when it ends.
 //!

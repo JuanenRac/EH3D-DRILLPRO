@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - protocol/tests/rack_slots.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The tools of a job in the places of the rack the person chose, which are not the places the order of the job would give them: the tool is taken from its
 //! own place and the tool that goes back is put in its own. Checked on the planned steps, walking them as the control unit would.
 

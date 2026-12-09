@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - tests/link_cli_more.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The answers of the server as the program tells them, the names that go into a request and the command line, from their edges: names that try to split a request, and options that are
 //! written wrong.
 

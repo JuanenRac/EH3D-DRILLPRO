@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - src/screen.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! 80x25 text-mode screen with the 16 CGA colours, as used by the original DOS program.
 
 use crate::i18n::{cell_width, str_width};

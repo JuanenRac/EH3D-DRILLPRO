@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - tests/classic_navigation.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! Moving through the folders of the computer in the Select File dialog, and what the form adds to a job.
 
 use std::path::{Path, PathBuf};

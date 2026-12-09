@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - protocol/src/tuning.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The values that make the real machine run well and that were found by trying it: search speeds, ramps, the calibration jump.
 //! They are the defaults of today and can be changed one by one in the machine file shared by DRILLPRO and ROUTEPRO (see
 //! [`crate::connection`]), so they can be tuned later without touching the code.

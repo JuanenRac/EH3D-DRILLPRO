@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - protocol/src/positioner.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! Position tracking with backlash compensation, modelled on the original positioning layer.
 //!
 //! The original keeps, per axis, the current position in steps and the direction of the last move

@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - protocol/tests/behaviour.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! Behaviour of the planning primitives at the exact edge of each rule: the bytes of a move, its steps counted against the simulator, the ramp, the rounding of the original,
 //! the geometry and its speeds, the levels of Z and the paced stream. Seeded and without a clock.
 

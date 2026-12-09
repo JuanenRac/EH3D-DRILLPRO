@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - tests/project.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The `.eh3d` project: the drill layers are read from the job, each plan is kept in the branch of this program only, a job that changes makes the plans out of date, and the screens
 //! open the first drill layer and keep its plan. Every file is made here from invented data.
 

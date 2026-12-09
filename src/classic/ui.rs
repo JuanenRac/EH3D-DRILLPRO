@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - src/classic/ui.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! Widgets of the classic (MS-DOS style) look, drawn on the 80x25 [`Screen`].
 //!
 //! The proportions and colours follow the original programs: a grey desktop with a blue dither, grey

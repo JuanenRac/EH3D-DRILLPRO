@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - protocol/examples/home_all_probe.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! Reference run of the three axes with a log of the input lines, to find out how the control unit reports "home".
 //!
 //! Start with every axis away from its switch. Each search goes out as ONE continuous stream (cutting it in pieces leaves the

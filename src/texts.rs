@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - src/texts.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! User-visible texts of DRILLPRO in the eight supported languages.
 //! Order: English (default), Spanish, Italian, German, French, Portuguese, Chinese, Japanese.
 

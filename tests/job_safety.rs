@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - tests/job_safety.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! A job is not started on made-up data: a tool that the table does not give, a tool table line that cannot be read, and a file with slots.
 
 use std::path::{Path, PathBuf};

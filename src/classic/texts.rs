@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - src/classic/texts.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! Texts of the classic screens in the eight languages.
 //! Order: English (default), Spanish, Italian, German, French, Portuguese, Chinese, Japanese.
 //! A `~x~` pair marks the hot letter. The hot letters of the controls that share a screen must differ

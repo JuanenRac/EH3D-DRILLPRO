@@ -1,3 +1,8 @@
+# =============================================================================
+# EH3D-DRILLPRO - tools/test_machine_selftest.py
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+# GPL-3.0-or-later - see LICENSE
+# =============================================================================
 """Tests of tools/machine_selftest.py: the DCF checks against the model, the stopwatch maths and the proposal file."""
 import contextlib
 import hashlib

@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - tests/classic_zip.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! Jobs packed in ZIP archives: the Select File dialog goes inside them and the command line takes them.
 
 use std::io::Write;

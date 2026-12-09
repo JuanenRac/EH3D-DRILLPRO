@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - src/classic/dialogs.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The dialogs of the classic front end: Parameter (with the language), Tool Data, Select File, Panelization,
 //! Quit, the save question, About and the job windows. Each one works with the keyboard and with the mouse.
 

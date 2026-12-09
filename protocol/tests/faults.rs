@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - protocol/tests/faults.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! Failures of the link on the simulator: the program says what went wrong, stops, and works again once the link is back.
 //! Every test is deterministic (fixed seeds, no clock, no port).
 

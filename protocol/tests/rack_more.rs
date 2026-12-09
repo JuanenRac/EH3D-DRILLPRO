@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - protocol/tests/rack_more.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! More cases of the rack of the changer and of the plan of a job as bytes: the gaps, the places that are out of reach, the lane over the tools, and the run lengths of what is sent.
 
 use eh3d_drillpro_protocol::job::*;

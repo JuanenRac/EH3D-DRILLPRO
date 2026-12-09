@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - src/app.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! Application state and text-mode rendering, independent of any windowing toolkit.
 
 use std::path::{Path, PathBuf};

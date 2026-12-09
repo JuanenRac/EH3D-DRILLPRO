@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - protocol/src/latches.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! Output latches and the byte sequences that drive them (spindle, stepper drivers, shutdown).
 //!
 //! Recovered from the original program; the meaning of every bit here is an UNVERIFIED hypothesis.

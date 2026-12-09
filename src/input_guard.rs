@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - src/input_guard.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! Limits on the files the programs read, checked before the reader sees them: a file that is far too big, that is not text, whose lines run on for ever
 //! or that carries a number of absurd length is turned down with a stable code and the number of its line, instead of being handed to a reader that
 //! was written for the files of the machines.

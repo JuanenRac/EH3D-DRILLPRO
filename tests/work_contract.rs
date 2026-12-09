@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - tests/work_contract.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 use eh3d_drillpro::config::{rack_line, MachineSettings, RackSetup};
 use eh3d_drillpro::i18n::{str_width, Lang};
 use eh3d_drillpro::job::{job_rack, job_rack_for, JobOptions, RackRefusal};

@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - protocol/tests/frames_vectors.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The frames of the link to the node against the shared test vectors (`tests/testdata/frames.json`), the same file that the firmware of the node tests its C++ code with: what this side
 //! writes is what the node writes, and the decoder gives back the type and the payload, counts the damage and resynchronises on the next good frame.
 #![cfg(feature = "node")]

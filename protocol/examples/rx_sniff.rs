@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - protocol/examples/rx_sniff.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! Listens to everything the machine sends back (RX) while an axis moves into its limit switch,
 //! and prints each byte that arrives with its time. TX is known: this program sends the steps.
 //!

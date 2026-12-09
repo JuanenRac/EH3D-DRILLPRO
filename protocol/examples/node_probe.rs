@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - protocol/examples/node_probe.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! Connects to an EH3D-NODE-BUNGARD, logs in and shows what the node reports. Nothing moves: the machine is not
 //! armed. With `--jog` it also arms and moves the Y axis 100 steps out and back through the node (about 2.5 mm each
 //! way), the same test `jog_probe` does through a serial port.

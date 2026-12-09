@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - protocol/src/faulty.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! A link that goes wrong on purpose, for tests and for the simulation mode.
 //!
 //! [`FaultyLink`] wraps any [`Transport`] (normally the [`crate::Simulator`]) and injects the failures a

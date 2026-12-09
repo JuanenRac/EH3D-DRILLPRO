@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - src/console.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The console front end: the 80x25 screen of a [`TextApp`] drawn in a terminal, with the keyboard and the mouse.
 //!
 //! It needs no window system, so it runs over SSH, on a text console and on old PCs; it draws the same classic screens

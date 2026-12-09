@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - protocol/examples/slot_probe.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! Tests a way to pace the steps with the serial line itself instead of the PC clock. A USB adapter
 //! delivers the bytes of each 1 ms USB frame in a burst, so single bytes written with pauses come out
 //! unevenly and the motor sounds rough. Here the whole move is written in ONE buffer: one step byte

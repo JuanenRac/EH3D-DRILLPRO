@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - protocol/examples/release_drivers.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! Switches the stepper drivers off (the latch byte 0xC0 of the original) so the axes can be moved by hand. Use it when a test was
 //! cut short (Ctrl+C, or the machine's power switch) and the motors are still holding. It moves nothing.
 //!

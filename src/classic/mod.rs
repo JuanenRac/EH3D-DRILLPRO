@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - src/classic/mod.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The classic front end of DRILLPRO and ROUTEPRO: the screens of the MS-DOS programs drawn on the 80x25 text screen.
 //!
 //! It is a layer over an engine ([`engine::ClassicEngine`]): the job planning, the machine link and the file formats

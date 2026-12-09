@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - protocol/tests/safety.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 use eh3d_drillpro_protocol::motion::*;
 use eh3d_drillpro_protocol::safety::*;
 use eh3d_drillpro_protocol::{bits, Simulator};

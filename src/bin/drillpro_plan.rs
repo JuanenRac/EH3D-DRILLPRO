@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - src/bin/drillpro_plan.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! DRILLPRO plan: works out, on paper, what a job would do and prints it. No machine, no connection and no window are needed, and nothing is sent anywhere.
 //!
 //! Usage: `drillpro-plan FILE.NCD [--data DIR] [--lang en|es|it|de|fr|pt|zh|ja] [--sort none|x|y|special] [--from N] [--to N] [--skip-tool T]... [--skip-duplicates] [--per-tool] [--check]`

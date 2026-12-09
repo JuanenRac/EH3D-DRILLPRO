@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - protocol/examples/plan_dump.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! Prints the run-length of the planned job for the three-tool test file, to compare with a recording.
 use eh3d_drillpro_protocol::job::*;
 use eh3d_drillpro_protocol::motion::Geometry;

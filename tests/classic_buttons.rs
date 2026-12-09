@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - tests/classic_buttons.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! Buttons that used to do nothing: Start without a file, Load of the tool and configuration windows, the arrow of the name field.
 
 use std::path::{Path, PathBuf};

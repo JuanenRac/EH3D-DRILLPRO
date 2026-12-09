@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - tests/behaviour.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! Behaviour of the checks of the files that are read, of the languages and their keys, and of the progress of a plan, at the exact edge of each rule. Seeded and without a clock.
 
 use eh3d_drillpro::i18n::{cell_width, fold_key, str_width, Lang};

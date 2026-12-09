@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - src/classic/edit.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! One-line text editing for the classic fields, and the file name patterns of the Select File dialog.
 
 use crate::app::Input;

@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - tests/input_guard.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 use eh3d_drillpro::input_guard::{
     check, check_len, InputKind, InputProblem, MAX_INPUT_BYTES, MAX_LINE_CHARS, MAX_NUMBER_DIGITS,
 };

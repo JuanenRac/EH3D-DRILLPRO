@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - protocol/examples/serial_monitor.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! Read-only monitor of the control unit's input lines on a real serial port.
 //!
 //! Prints every change of CTS, DSR, RI and DCD with a timestamp. It sends NO data. DTR and RTS are

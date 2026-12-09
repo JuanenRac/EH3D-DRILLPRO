@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - protocol/tests/planning_more.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The planning of moves in steps and millimetres, the rounding of the original and the values of the tuning, checked from the edges: what a plan adds up to, what a bad value of the
 //! machine file does, and what a stream keeps of the steps it carries.
 

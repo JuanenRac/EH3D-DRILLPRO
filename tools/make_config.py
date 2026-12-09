@@ -1,4 +1,9 @@
 #!/usr/bin/env python3
+# =============================================================================
+# EH3D-DRILLPRO - tools/make_config.py
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+# GPL-3.0-or-later - see LICENSE
+# =============================================================================
 """Writes the basic configuration of the release into config/: DRILLPRO.DCF (the machine), DRILLPRO.DTD (the tools) and a machine.cfg.
 
 Every parameter is explained in plain words after its value (what it is, the unit, a typical value, what happens if it is wrong). The

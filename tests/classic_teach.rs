@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - tests/classic_teach.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The Offset button of the classic screens: the question, the Offset Teach window and the Teach-In mode.
 
 use std::path::{Path, PathBuf};

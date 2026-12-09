@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - tests/console.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The console front end: keys, the mouse, the picture, and the command line shared with the window.
 
 use eh3d_drillpro::app::Input;

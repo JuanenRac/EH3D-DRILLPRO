@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - protocol/tests/pause.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The pause the operator asks for: only at the end of a hole, with the spindle left as it was or stopped and brought back exactly, and the link
 //! kept alive while the program waits. All of it on the simulator: not tried on a machine.
 

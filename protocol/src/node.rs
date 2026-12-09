@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - protocol/src/node.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! Transport through the EH3D-NODE-BUNGARD: the program talks TCP to a small node in the machine's box,
 //! and the node sends the bytes out of its own UART, so the timing of the steps does not depend on this
 //! computer or on a USB adapter (feature `node`).

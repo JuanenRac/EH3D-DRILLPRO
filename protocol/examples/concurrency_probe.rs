@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - protocol/examples/concurrency_probe.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! Checks whether the input lines can be read WHILE a long write is going out on the same port (the USB adapter and its driver
 //! decide). It sends only 0x00 bytes (no axis bits: nothing moves) and reads RI from a second handle in another thread.
 //!

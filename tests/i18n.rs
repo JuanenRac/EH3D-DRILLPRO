@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - tests/i18n.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 use eh3d_drillpro::classic::texts::{ctr, ALL_CTEXTS};
 use eh3d_drillpro::cli::parse_prefs;
 use eh3d_drillpro::i18n::*;

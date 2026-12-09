@@ -1,4 +1,9 @@
 #!/usr/bin/env python3
+# =============================================================================
+# EH3D-DRILLPRO - tools/make_examples.py
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+# GPL-3.0-or-later - see LICENSE
+# =============================================================================
 """Writes the example drill files of the release into examples/, from the simplest to the largest.
 
 The files are generated, not copied from anywhere: run `python3 tools/make_examples.py` and commit the result. Everything is in mil

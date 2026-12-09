@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - tests/classic_interaction.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! Editing, mouse and the real files in the classic front end.
 
 use std::path::{Path, PathBuf};

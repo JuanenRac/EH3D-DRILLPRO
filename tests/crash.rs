@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - tests/crash.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! A panic in the thread of the work is an error that is shown, and the crash log is where the panic is told.
 
 use eh3d_drillpro::crash::{log_path, text_of};

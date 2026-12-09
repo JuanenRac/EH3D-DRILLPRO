@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - src/server_link.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The way to the EH3D server: the requests of a job and the reading of what the server answers. The link itself is the client of the suite
 //! (`eh3d-serverclient` of EH3D-COMMON, reached through [`crate::server_wire`]): a time limit and retries with growing pauses on each request (a `POST` is
 //! never sent twice), the state of the link, and the refusals told by their code in the language of the person. A job sent to the server is planned and run

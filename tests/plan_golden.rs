@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - tests/plan_golden.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The plan of a job made on paper, with no machine: stored copies of what the plan says for the sample files, so a change that moves a step, a time or a check shows up here.
 //!
 //! The copies are in `tests/golden/`. After a change that is meant (and read), write them again with `EH3D_UPDATE_GOLDEN=1 cargo test --test plan_golden`.

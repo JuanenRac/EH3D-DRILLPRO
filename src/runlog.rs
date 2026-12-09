@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - src/runlog.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The record of the jobs run directly on a machine from this computer (`eh3d-jobs.log` in the data folder): one line when a job starts and one when it ends, so after a job
 //! that failed it is known which file it was, on which connection and at which item it stopped. A job on EH3D-SERVER is recorded by the server and not here.
 //!

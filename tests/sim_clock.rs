@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - tests/sim_clock.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The simulated job follows the clock of the machine: a move takes as long as it would take on the machine.
 
 use std::path::Path;

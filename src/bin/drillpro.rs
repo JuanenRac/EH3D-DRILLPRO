@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - src/bin/drillpro.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! DRILLPRO front end (window).
 //!
 //! Usage: `drillpro [FILE.NCD] [--lang en|es|it|de|fr|pt|zh|ja] [--data DIR] [--connection FILE] [--drill-format NAME] [--modern] [--dump]`

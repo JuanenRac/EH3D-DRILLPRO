@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - src/crash.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The record of a crash. A window program on Windows has no console to show a panic, so where it happened is also appended to a file next to the settings.
 
 use std::io::Write;

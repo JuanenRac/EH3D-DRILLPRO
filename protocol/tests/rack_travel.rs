@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - protocol/tests/rack_travel.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The tool change of the machines with the changer when the chuck goes over the tools of the bar: the used tool is left in its own place,
 //! the chuck goes up over the bar, to the place of the next tool, and takes it. Nothing here is a recording of a real machine: it is
 //! checked on the planned steps, walking them as the control unit would.

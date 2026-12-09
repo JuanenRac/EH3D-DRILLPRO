@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - protocol/examples/jog_probe.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! First motion test with the Rust protocol library on the real machine: moves ONE axis a short
 //! distance out and back, slowly, with the drivers on only for that time.
 //!

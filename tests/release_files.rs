@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - tests/release_files.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The files that travel with every release: the basic configuration and the examples, from one hole to many thousands.
 
 use eh3d_drillpro::job::{select_holes, JobOptions, Sorting};

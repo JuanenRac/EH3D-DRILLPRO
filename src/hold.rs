@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - src/hold.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The pause the operator asks for while a job runs, for every front end (DRILLPRO, ROUTEPRO and the modern interface): what state it is in, how the
 //! simulated job follows it and what the screen says, in the eight languages. On a real machine the waiting itself is done by
 //! [`crate::protocol::execute::run_items_resting`].

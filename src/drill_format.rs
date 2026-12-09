@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - src/drill_format.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The format of the drill files that do not declare one. A file whose scale would have to be guessed is refused until the person chooses how its numbers are
 //! written; the choice is kept in `DRILLPRO.FMT` of the data folder, with the machine file. What a file declares always wins over the choice.
 

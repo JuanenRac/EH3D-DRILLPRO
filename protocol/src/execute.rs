@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - protocol/src/execute.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! Runs a planned job ([`crate::job::Item`] list) on a [`Machine`], whatever the link behind it: a simulator, a serial port or the
 //! node. The operator's dialogs and the cancel key come in through [`Hooks`].
 //!

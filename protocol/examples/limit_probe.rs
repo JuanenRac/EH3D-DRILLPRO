@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - protocol/examples/limit_probe.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! Finds out how the limit switches show up on the input lines. With the drivers on it sends single
 //! step bytes, one at a time, in pairs that cancel out (X-, X+, Y-, Y+, Z up, Z down), reads the four
 //! input lines after each byte and prints every change together with the byte that was just sent.

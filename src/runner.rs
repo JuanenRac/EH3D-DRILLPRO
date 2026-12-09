@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - src/runner.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! Runs a planned job on the machine chosen in the connection file, on its own thread, so the screen keeps
 //! drawing and the Escape key keeps working while the machine moves. Shared by DRILLPRO and ROUTEPRO.
 //!

@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - src/work_contract.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The contract of the job request between this program and the server: what a `rack` may say, what the server answers and which words it uses to say it.
 //!
 //! The pure parts live here so a test can hold the program and the server to the same sentences: the checks of a `rack` that the server makes

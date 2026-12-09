@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **Every code file carries the header of authorship with the mail of the author:** the name of the repository and the path of the file, the author with his mail and the licence; `tools/headers.py` writes it (`--write`) and `tools/ci_validate.py` fails on a code file without it.
 - **The validation of the repository refuses the address of a real machine of the workshop:** `tools/ci_validate.py` (the shared copy) fails when a tracked file holds it and asks for an address of the documentation range (192.0.2.0/24).
 - **Addresses of the documentation range in the examples, texts and tests:** the address of a real machine is replaced by `192.0.2.10` in the settings, examples and docs, and by the private `10.20.30.40` where a test needs an address of the local network.
 - **The token of the node never travels (safety):** the link to the EH3D-NODE-BUNGARD answers the Challenge of the node with the HMAC proof of the token and seals every later frame with a key of the session and a counter (HelloMac and Sealed, the same vectors as the node). A node that sends no Challenge is refused unless the machine file says `node_plain_token = on` (off by default). The three new refusals of the node are explained. 8 new tests; seen against a stand-in node only, not on the machine.

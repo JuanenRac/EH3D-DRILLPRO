@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - protocol/src/sound.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The sounds of a job: one when it ends and one when the machine asks for a tool, each one switched on or off and each one with the tone
 //! the program makes itself or a sound file of the operator's (a WAV file). It is set in the machine file, which DRILLPRO, ROUTEPRO and
 //! the modern interface share:

@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - protocol/src/homing.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! Homing sequences of the original program, driven by the limit switches.
 //!
 //! Observed on the serial line (original DRILLPRO and ROUTEPRO): Z goes up (`Z_NEG` bytes) until the

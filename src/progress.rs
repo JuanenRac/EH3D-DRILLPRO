@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - src/progress.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! How far a planned job has gone, weighted by the time each item takes on the machine, and how long is left. Shared by DRILLPRO and ROUTEPRO.
 //!
 //! A count of holes (or paths) says little: the reference runs, the long moves and the tool changes take much more than one more hole. The

@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - tests/plan_options.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The plan on paper with the options of the form: the order of the holes, the vectors, the tools switched off, the repeats left out, a line for each tool and the exit code that
 //! says whether the plan stays inside the course of the machine.
 

@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - tests/default_config.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! A folder with no machine file: the program starts from the file that comes with it, so the settings can be changed and saved.
 use eh3d_drillpro::app::App;
 use eh3d_drillpro::classic::engine::ClassicEngine;

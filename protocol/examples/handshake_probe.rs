@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - protocol/examples/handshake_probe.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! Runs the connection handshake of the original program on a real serial port and reports the result.
 //!
 //! The handshake sends two bytes, 0x00 and 0x10 (they only write the idle latch values), after raising

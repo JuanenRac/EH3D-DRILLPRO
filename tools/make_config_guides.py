@@ -1,4 +1,9 @@
 #!/usr/bin/env python3
+# =============================================================================
+# EH3D-DRILLPRO - tools/make_config_guides.py
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+# GPL-3.0-or-later - see LICENSE
+# =============================================================================
 """Writes config/GUIDE_<lang>.txt: the plain-words guide to the configuration files, in the eight languages of the project."""
 import os
 

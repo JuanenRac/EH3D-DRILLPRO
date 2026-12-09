@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - tests/classic_golden.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The classic screens against reference screens captured from the original program.
 //!
 //! The reference screens are not part of the repository. Point `EH3D_ORIGINAL_UI` at a folder that

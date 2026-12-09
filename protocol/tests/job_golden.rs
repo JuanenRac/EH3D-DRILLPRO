@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - protocol/tests/job_golden.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The whole drilling job of the original program, recorded in an emulator for a three-hole file
 //! (1000/1000, 2000/1000, 2000/2000 mil, one tool at 60000 rpm) on the manual machine
 //! (corrections X 0.9992, Y 0.9998, Z 0.8988; offset 2.5 mm; maximum depth 37.30; base 12;

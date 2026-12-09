@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - protocol/examples/home_y_probe.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! Homing of the X or Y axis alone, the way the original does it on the real machine: the control unit
 //! stops the axis at its limit switch and reports nothing, so the search is sent in full, then the
 //! axis backs off and approaches again (the second approach is longer than the back-off, so it ends

@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - tests/classic_atc.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The classic screens on a machine with the automatic tool changer (the ATC models): the AutoChg box and a job that changes tools.
 
 use std::path::{Path, PathBuf};

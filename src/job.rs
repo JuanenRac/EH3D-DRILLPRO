@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - src/job.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! Drilling job: ordering of holes and the move/drill sequence sent to the machine.
 
 use crate::config::MachineSettings;

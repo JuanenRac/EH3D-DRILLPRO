@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - tests/teach_session.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The machine moved by hand (the Offset Teach window): it homes, follows the jogs and homes again, here on the built-in simulator.
 
 use std::time::{Duration, Instant};

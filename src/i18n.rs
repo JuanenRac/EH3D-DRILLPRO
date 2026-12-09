@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - src/i18n.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! Language support shared by the DRILLPRO and ROUTEPRO front ends.
 //!
 //! The eight languages of the project. English is the default; the others follow in a fixed order that matches [`Lang::ALL`].

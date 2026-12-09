@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - src/server_wire.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! One request to the EH3D server over the client of the suite (`eh3d-serverclient` of EH3D-COMMON), as this program asks it: the answer is a status and the
 //! text of the body, and a refusal of the server (a 4xx or a 5xx) is an answer too, so the callers read the status and the code as they always did. What the
 //! client adds: a time limit and retries with growing pauses on each request (a `POST` is never sent twice), the state of the link, the metrics of the

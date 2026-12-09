@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - protocol/tests/node.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The link to the EH3D-NODE-BUNGARD: the frames (with the vectors the node's firmware tests use too), the
 //! decoder, and `NodeTransport` against a stand-in node on the local machine.
 #![cfg(feature = "node")]

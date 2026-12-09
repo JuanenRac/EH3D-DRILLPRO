@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - protocol/examples/axis_travel.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! Travel test of the X or Y axis, starting ON its limit switch: moves `--mm` away from it and comes
 //! back to it, with 30 mm of extra search at the end that the control unit swallows at the switch,
 //! and then the bounce of the original (back off 200 steps, approach 250).

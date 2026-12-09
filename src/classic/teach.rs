@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - src/classic/teach.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The Offset button of the classic screens: "Delete old offset?", the Offset Teach window (the head is moved by hand in
 //! steps of 1, 10, 100 or 1000 mil, a mil being 0.001 inch) and the Teach-In mode that records positions into a file.
 //!

@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - protocol/src/nullmodem.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The wire format of DOSBox-X's `nullmodem` serial device (non-transparent mode), as used by the
 //! serial bridge that connects the emulated original program to a real machine.
 //!

@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - tests/classic_connection.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The connection with the machine, chosen in the Parameter window: a drop-down with the five ways and, under it, what each one needs; what is chosen is
 //! applied with OK and written into the machine file without touching the other lines of it.
 

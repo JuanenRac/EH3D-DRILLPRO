@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - protocol/examples/limit_seek.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! Moves ONE axis towards its limit switch in short chunks and reports where the input lines change.
 //! It stops at the first change of RI / DCD, or after `--steps` steps (default 400, about 10 mm;
 //! at most 1400), so a switch that is not detected cannot be driven into the end stop.

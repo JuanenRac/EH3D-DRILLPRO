@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-DRILLPRO - tests/plain_warning.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The warning about a token that would travel in the clear: which addresses are the user's own and which are not.
 
 use eh3d_drillpro::server_link::plain_token_warning;
