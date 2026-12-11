@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.2.9] - The token of the node never travels, and the README says when the machine is armed
+
 - **Every code file carries the header of authorship with the mail of the author:** the name of the repository and the path of the file, the author with his mail and the licence; `tools/headers.py` writes it (`--write`) and `tools/ci_validate.py` fails on a code file without it.
 - **The validation of the repository refuses the address of a real machine of the workshop:** `tools/ci_validate.py` (the shared copy) fails when a tracked file holds it and asks for an address of the documentation range (192.0.2.0/24).
 - **Addresses of the documentation range in the examples, texts and tests:** the address of a real machine is replaced by `192.0.2.10` in the settings, examples and docs, and by the private `10.20.30.40` where a test needs an address of the local network.
