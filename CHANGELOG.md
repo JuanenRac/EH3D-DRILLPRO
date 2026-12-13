@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **The node error codes 15 EmergencyStop, 16 Locked and 17 UpdateBusy are told in words:** the link used to answer them as unknown errors; the program now says that the emergency stop of the node is pressed, that the node is locked after too many wrong tokens, or that it is installing an update. The numbers and the names are the same as in EH3D-NODE-BUNGARD (`node_error` in `protocol/src/node.rs`), checked by a unit test and by the contract test of the node.
+
 - **No workflow runs on a timer any more:** the scheduled triggers (and the notice sent to the central dashboard, where there was one) are removed, so GitHub Actions only works on the software of this repository when it changes or when a person starts it.
 
 ## [0.2.9] - The token of the node never travels, and the README says when the machine is armed
