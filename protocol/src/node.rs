@@ -145,6 +145,16 @@ pub struct NodeInfo {
     pub queue_capacity: u32,
 }
 
+/// The error codes the node added after the first fourteen; the numbers and the names are the ones of `Error` in the firmware (`core/frame.hpp`).
+pub mod node_error {
+    /// The emergency-stop input of the node is pressed.
+    pub const EMERGENCY_STOP: u8 = 15;
+    /// The brake on wrong tokens holds the node locked.
+    pub const LOCKED: u8 = 16;
+    /// A new image is being installed.
+    pub const UPDATE_BUSY: u8 = 17;
+}
+
 fn error_text(code: u8) -> &'static str {
     match code {
         1 => "not logged in",
@@ -161,6 +171,9 @@ fn error_text(code: u8) -> &'static str {
         12 => "the node asks for the proof of the token and refuses it in the clear",
         13 => "a sealed frame had a wrong tag or counter and the node closed the link",
         14 => "the node took a frame in the clear in a sealed session",
+        15 => "the emergency stop of the node is pressed",
+        16 => "the node is locked after too many wrong tokens",
+        17 => "the node is installing an update",
         _ => "unknown error",
     }
 }
@@ -582,5 +595,21 @@ impl Transport for NodeTransport {
                 break;
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{error_text, node_error};
+
+    #[test]
+    fn the_codes_added_later_have_the_numbers_and_words_of_the_node() {
+        assert_eq!(node_error::EMERGENCY_STOP, 15);
+        assert_eq!(node_error::LOCKED, 16);
+        assert_eq!(node_error::UPDATE_BUSY, 17);
+        assert!(error_text(15).contains("emergency stop"));
+        assert!(error_text(16).contains("locked"));
+        assert!(error_text(17).contains("update"));
+        assert_eq!(error_text(18), "unknown error");
     }
 }
