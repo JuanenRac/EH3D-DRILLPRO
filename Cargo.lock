@@ -831,7 +831,7 @@ version = "0.0.1"
 
 [[package]]
 name = "eh3d-common"
-version = "0.4.5"
+version = "0.4.7"
 dependencies = [
  "chrono",
  "eh3d-container",
@@ -869,7 +869,7 @@ dependencies = [
 
 [[package]]
 name = "eh3d-drillpro"
-version = "0.2.9"
+version = "0.3.0"
 dependencies = [
  "arboard",
  "crossterm",
