@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **The lints are the same block in every Rust repository of the suite:** `[workspace.lints.rust]` refuses unsafe code and `[workspace.lints.clippy]` denies the default groups plus `dbg_macro`, `todo` and `unimplemented`; every package takes the block with `[lints] workspace = true`; the calls of the system that really need unsafe code carry an explicit allowance and the reason for it.
+
 ## [0.3.0] - The token of the node never travels, and the README says when the machine is armed
 
 - **The node error codes 15 EmergencyStop, 16 Locked and 17 UpdateBusy are told in words:** the link used to answer them as unknown errors; the program now says that the emergency stop of the node is pressed, that the node is locked after too many wrong tokens, or that it is installing an update. The numbers and the names are the same as in EH3D-NODE-BUNGARD (`node_error` in `protocol/src/node.rs`), checked by a unit test and by the contract test of the node.

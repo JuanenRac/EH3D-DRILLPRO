@@ -68,6 +68,7 @@ fn main() -> eframe::Result {
 
 /// A program with a window has no console of its own on Windows (no black window); when it was started from a terminal, what it prints (the help, a mistake in the options) goes to that terminal.
 #[cfg(windows)]
+#[allow(unsafe_code)] // the one call of the system, with a constant (see the SAFETY note)
 fn attach_console() {
     #[link(name = "kernel32")]
     extern "system" {

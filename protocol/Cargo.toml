@@ -80,3 +80,6 @@ required-features = ["serial"]
 [[example]]
 name = "release_drivers"
 required-features = ["serial"]
+
+[lints]
+workspace = true
