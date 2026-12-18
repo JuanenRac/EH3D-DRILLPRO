@@ -123,6 +123,7 @@ impl Transport for SerialTransport {
     /// separately costs four calls, and on a USB adapter such as the CH340 every call is a USB
     /// transfer of several milliseconds.
     #[cfg(windows)]
+    #[allow(unsafe_code)] // one call of the driver of Windows on the open port (see the SAFETY note)
     fn status(&mut self) -> io::Result<ModemStatus> {
         use std::os::windows::io::AsRawHandle;
 

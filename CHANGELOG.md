@@ -5,6 +5,7 @@ All notable changes to this project are documented here.
 ## [Unreleased]
 
 - **The exit codes of `drillpro-plan` and of the machine-file commands follow the one convention of the suite:** 0 means done, 1 means a check was not passed or the work could not be done (a project that is out of date, `--check` far from the course, a file that cannot be read), and 2 means a wrong use (unknown option or value, a missing argument, a project name that does not exist). The former 2 for an out-of-date project and the former 3 for a check outside the course are now 1; the reason stays in the message, not in the number. `--machines` and `--server-status` end with 1 when the machine file cannot be read and with 2 when it names no server. Eight new tests cover each code, and the READMEs in the eight languages tell it.
+- **The lints are the same block in every Rust repository of the suite:** `[workspace.lints.rust]` refuses unsafe code and `[workspace.lints.clippy]` denies the default groups plus `dbg_macro`, `todo` and `unimplemented`; every package takes the block with `[lints] workspace = true`; the calls of the system that really need unsafe code carry an explicit allowance and the reason for it.
 
 ## [0.3.0] - The token of the node never travels, and the README says when the machine is armed
 
