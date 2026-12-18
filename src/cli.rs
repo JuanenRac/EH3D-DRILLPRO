@@ -209,13 +209,13 @@ pub fn dump_text(app: &impl crate::textapp::TextApp) -> String {
 }
 
 /// `--machines`: asks the server for the whole fleet and prints it (the stations with their machines, what each is doing and its job).
-/// Returns the code the program leaves with.
+/// Returns the code the program leaves with: 0 when the server answered, 1 when the machine file cannot be read or the server did not answer, 2 when the option makes no sense for the machine file (its connection is not `server`).
 pub fn print_fleet(o: &Options) -> i32 {
     let config = match crate::protocol::connection::load(o.connection.as_deref()) {
         Ok(c) => c,
         Err(e) => {
             eprintln!("{e}");
-            return 2;
+            return 1;
         }
     };
     if config.kind != crate::protocol::connection::Kind::Server {
@@ -239,13 +239,13 @@ pub fn print_fleet(o: &Options) -> i32 {
     }
 }
 
-/// `--server-status`: asks the server how it is (`/health`) and prints it with the metrics of the requests of the link. Returns the code the program leaves with.
+/// `--server-status`: asks the server how it is (`/health`) and prints it with the metrics of the requests of the link. Returns the code the program leaves with: 0 when the server answered, 1 when the machine file cannot be read or the server did not answer, 2 when the machine file has no `server_address` (the option makes no sense for it).
 pub fn print_server_status(o: &Options) -> i32 {
     let config = match crate::protocol::connection::load(o.connection.as_deref()) {
         Ok(c) => c,
         Err(e) => {
             eprintln!("{e}");
-            return 2;
+            return 1;
         }
     };
     if config.server_address.is_empty() {

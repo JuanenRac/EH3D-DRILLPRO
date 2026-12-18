@@ -111,13 +111,13 @@ fn the_command_prints_the_plan_and_refuses_what_it_does_not_know() {
     assert_eq!(code, Some(0), "{err}");
     assert_eq!(out, plan("T1.NCD", Lang::En));
     let (code, _, err) = run(&[file.to_str().unwrap(), "--bogus"]);
-    assert_eq!(code, Some(1));
+    assert_eq!(code, Some(2));
     assert!(err.contains("--bogus"), "{err}");
     let (code, _, err) = run(&[file.to_str().unwrap(), "--lang", "xx"]);
-    assert_eq!(code, Some(1));
+    assert_eq!(code, Some(2));
     assert!(err.contains("xx"), "{err}");
     let (code, _, _) = run(&[]);
-    assert_eq!(code, Some(1));
+    assert_eq!(code, Some(2));
     let (code, _, _) = run(&[
         data.join("NOT-THERE.PLT").to_str().unwrap(),
         "--data",

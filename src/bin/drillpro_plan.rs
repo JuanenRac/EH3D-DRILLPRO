@@ -11,9 +11,13 @@
 //! plan, how far each axis goes, the time, the checks of the work and the verdict of the dry run against the course of the machine file. `--sort` orders the holes of each tool,
 //! `--from` and `--to` take the vectors of the file from one to the other (counted from 1), `--skip-tool` switches a tool off (it may be given several times), `--skip-duplicates` leaves
 //! out a hole that repeats the place of an earlier hole of the same tool, `--per-tool` adds a line for each tool (its holes and the travel of the drill) and `--check` ends with the
-//! code 3 when the plan leaves the course of the machine, so that a script can tell without reading the lines.
+//! code 1 when the plan leaves the course of the machine, so that a script can tell without reading the lines.
 //!
-//! The `.eh3d` project of the suite: `drillpro-plan project info FILE.eh3d` shows the layers of the job and the plans kept in the project (it ends with the code 2 when they are out
+//! The exit codes are those of the suite: 0 when the run went well, 1 when a check was not passed (the plan leaves the course with `--check`, the plans of a project are out of date)
+//! or the work could not be done (a file that is not there or cannot be read), 2 when the command line was used wrongly (an option or a command that does not exist, a value
+//! that is missing or is not valid). Which of the checks failed is said in the message, not in the code.
+//!
+//! The `.eh3d` project of the suite: `drillpro-plan project info FILE.eh3d` shows the layers of the job and the plans kept in the project (it ends with the code 1 when they are out
 //! of date), and `drillpro-plan project plan FILE.eh3d [--layer NAME] [options]` plans each drill layer of the job (or the one named) and keeps each plan in the branch
 //! `drillpro/` only. With `--check`, a plan that leaves the course of the machine keeps nothing.
 
@@ -25,6 +29,35 @@ use eh3d_drillpro::eh3dfile;
 use eh3d_drillpro::i18n::Lang;
 use eh3d_drillpro::job::{JobOptions, Sorting};
 use eh3d_project::manufacturing as suite;
+
+/// Why a run ended badly: the command line was used wrongly (the program ends with 2) or the work could not be done or a check was not passed (1).
+#[derive(Debug)]
+enum Fail {
+    Usage(String),
+    Work(String),
+}
+
+impl From<String> for Fail {
+    fn from(message: String) -> Self {
+        Fail::Work(message)
+    }
+}
+
+impl Fail {
+    /// The code of the exit convention of the suite.
+    fn code(&self) -> u8 {
+        match self {
+            Fail::Usage(_) => 2,
+            Fail::Work(_) => 1,
+        }
+    }
+
+    fn message(&self) -> &str {
+        match self {
+            Fail::Usage(m) | Fail::Work(m) => m,
+        }
+    }
+}
 
 const USAGE: &str = "usage: drillpro-plan FILE.NCD [--data DIR] [--lang CODE] [--drill-format NAME] [--sort none|x|y|special] [--from N] [--to N] [--skip-tool T] [--skip-duplicates] [--per-tool] [--check]\n       drillpro-plan project info FILE.eh3d\n       drillpro-plan project plan FILE.eh3d [--layer NAME] [the options above]";
 
@@ -84,17 +117,17 @@ fn job_asked(args: &mut Vec<String>) -> Result<(JobOptions, Option<Sorting>), St
     Ok((options, sorting))
 }
 
-/// `project info FILE` and `project plan FILE`: the code the program ends with (0 clean, 2 out of date, 3 outside the course with `--check`).
+/// `project info FILE` and `project plan FILE`: the code the program ends with (0 clean, 1 out of date or outside the course with `--check`).
 fn project(
     args: &[String],
     layer: Option<&str>,
     per_tool: bool,
     check: bool,
     new_app: &dyn Fn() -> App,
-) -> Result<u8, String> {
+) -> Result<u8, Fail> {
     let (what, file) = match args {
         [what, file] => (what.as_str(), Path::new(file)),
-        _ => return Err(USAGE.into()),
+        _ => return Err(Fail::Usage(USAGE.into())),
     };
     match what {
         "info" if layer.is_none() => {
@@ -104,7 +137,7 @@ fn project(
             }
             if state.out_of_date {
                 eprintln!("{}", suite::out_of_date_message(&eh3dfile::KIT));
-                return Ok(2);
+                return Ok(1);
             }
             Ok(0)
         }
@@ -130,7 +163,7 @@ fn project(
                 made.push((layer, lines));
             }
             if check && !fits_all {
-                return Ok(3);
+                return Ok(1);
             }
             for (layer, lines) in made {
                 for notice in eh3dfile::save_plan_since(file, &seen, &layer, &lines)? {
@@ -145,18 +178,21 @@ fn project(
             }
             Ok(0)
         }
-        _ => Err(USAGE.into()),
+        _ => Err(Fail::Usage(USAGE.into())),
     }
 }
 
-fn run(mut args: Vec<String>) -> Result<u8, String> {
-    let lang = match take_value(&mut args, "--lang")? {
+fn run(mut args: Vec<String>) -> Result<u8, Fail> {
+    let lang = match take_value(&mut args, "--lang").map_err(Fail::Usage)? {
         Some(c) => Lang::from_code(&c)
-            .ok_or_else(|| format!("--lang '{c}' is not a language of the program"))?,
+            .ok_or_else(|| Fail::Usage(format!("--lang '{c}' is not a language of the program")))?,
         None => Lang::En,
     };
-    let data = take_value(&mut args, "--data")?.map_or_else(|| PathBuf::from("."), PathBuf::from);
-    let format = take_value(&mut args, "--drill-format")?
+    let data = take_value(&mut args, "--data")
+        .map_err(Fail::Usage)?
+        .map_or_else(|| PathBuf::from("."), PathBuf::from);
+    let format = take_value(&mut args, "--drill-format")
+        .map_err(Fail::Usage)?
         .map(|n| {
             eh3d_drillpro::drill_format::NumberFormat::from_setting(&n).map_err(|wrong| {
                 format!(
@@ -165,13 +201,14 @@ fn run(mut args: Vec<String>) -> Result<u8, String> {
                 )
             })
         })
-        .transpose()?;
-    let (options, sorting) = job_asked(&mut args)?;
+        .transpose()
+        .map_err(Fail::Usage)?;
+    let (options, sorting) = job_asked(&mut args).map_err(Fail::Usage)?;
     let per_tool = take_flag(&mut args, "--per-tool");
     let check = take_flag(&mut args, "--check");
-    let layer = take_value(&mut args, "--layer")?;
+    let layer = take_value(&mut args, "--layer").map_err(Fail::Usage)?;
     if let Some(o) = args.iter().find(|a| a.starts_with("--")) {
-        return Err(format!("{o}: unknown option"));
+        return Err(Fail::Usage(format!("{o}: unknown option")));
     }
     let new_app = || {
         let mut app = App::new(lang, &data);
@@ -189,7 +226,7 @@ fn run(mut args: Vec<String>) -> Result<u8, String> {
         return project(&args[1..], layer.as_deref(), per_tool, check, &new_app);
     }
     if args.len() != 1 || layer.is_some() {
-        return Err(USAGE.into());
+        return Err(Fail::Usage(USAGE.into()));
     }
     let mut app = new_app();
     app.load_file(Path::new(&args[0]));
@@ -197,15 +234,15 @@ fn run(mut args: Vec<String>) -> Result<u8, String> {
     for line in lines {
         println!("{line}");
     }
-    Ok(if fits || !check { 0 } else { 3 })
+    Ok(if fits || !check { 0 } else { 1 })
 }
 
 fn main() -> ExitCode {
     match run(std::env::args().skip(1).collect()) {
         Ok(code) => ExitCode::from(code),
         Err(e) => {
-            eprintln!("error: {e}");
-            ExitCode::from(1)
+            eprintln!("error: {}", e.message());
+            ExitCode::from(e.code())
         }
     }
 }

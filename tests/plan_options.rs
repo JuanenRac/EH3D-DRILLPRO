@@ -96,7 +96,7 @@ fn the_order_of_the_holes_is_chosen_by_name_and_the_plan_stays_the_same_size() {
         assert!(has(&out, "holes: 4"), "{name}: {out}");
     }
     let (code, _, err) = run(&[&file, "--sort", "shortest"]);
-    assert_eq!(code, Some(1));
+    assert_eq!(code, Some(2));
     assert!(err.contains("--sort") && err.contains("shortest"), "{err}");
 }
 
@@ -112,7 +112,7 @@ fn a_number_that_is_not_one_and_a_missing_value_are_refused_with_the_option() {
     ];
     for args in cases {
         let (code, _, err) = run(args);
-        assert_eq!(code, Some(1), "{args:?}");
+        assert_eq!(code, Some(2), "{args:?}");
         assert!(
             err.contains(args[args.len() - 1]) || err.contains("--"),
             "{err}"

@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **The exit codes of `drillpro-plan` and of the machine-file commands follow the one convention of the suite:** 0 means done, 1 means a check was not passed or the work could not be done (a project that is out of date, `--check` far from the course, a file that cannot be read), and 2 means a wrong use (unknown option or value, a missing argument, a project name that does not exist). The former 2 for an out-of-date project and the former 3 for a check outside the course are now 1; the reason stays in the message, not in the number. `--machines` and `--server-status` end with 1 when the machine file cannot be read and with 2 when it names no server. Eight new tests cover each code, and the READMEs in the eight languages tell it.
+
 ## [0.3.0] - The token of the node never travels, and the README says when the machine is armed
 
 - **The node error codes 15 EmergencyStop, 16 Locked and 17 UpdateBusy are told in words:** the link used to answer them as unknown errors; the program now says that the emergency stop of the node is pressed, that the node is locked after too many wrong tokens, or that it is installing an update. The numbers and the names are the same as in EH3D-NODE-BUNGARD (`node_error` in `protocol/src/node.rs`), checked by a unit test and by the contract test of the node.
