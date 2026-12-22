@@ -189,14 +189,24 @@ EH3D-DRILLPRO/
 │   ├── eh3dfile.rs                              projeto .eh3d: entra o trabalho, saem planos
 │   ├── i18n.rs texts.rs                         as oito línguas e os seus textos
 │   ├── gui.rs console.rs bin/                   a janela, a versão de terminal e os executáveis
-│   └── server_link.rs cli.rs                    a ligação ao EH3D-SERVER e a linha de comandos
+│   ├── server_link.rs cli.rs                    a ligação ao EH3D-SERVER e a linha de comandos
+│   ├── lib.rs                                   a raiz da biblioteca
+│   ├── crash.rs runlog.rs                       o registo de falhas e de trabalhos
+│   ├── drill_format.rs                          o formato de um ficheiro de furos sem formato
+│   ├── input_guard.rs                           os limites dos ficheiros lidos
+│   ├── dryrun.rs summary.rs                     o ensaio em seco e o resumo prévio
+│   ├── hold.rs progress.rs                      a pausa de um trabalho e o seu progresso
+│   └── server_wire.rs work_contract.rs          os pedidos ao servidor e o seu contrato
 ├── protocol/src/
 │   ├── safety.rs                                a barreira que impede o movimento até estar armada
 │   ├── motion.rs positioner.rs                  movimento em milímetros com rampas
 │   ├── execute.rs job.rs                        converter um trabalho no fluxo de bytes
 │   ├── homing.rs latches.rs faulty.rs           a referência dos eixos, os bits de latch e a ligação que falha de propósito
 │   ├── serial.rs node.rs nullmodem.rs           porta série, nó e simulador
-│   └── connection.rs tuning.rs                  o ficheiro da máquina e os seus valores de ajuste
+│   ├── connection.rs tuning.rs                  o ficheiro da máquina e os seus valores de ajuste
+│   ├── lib.rs                                   a raiz da crate do protocolo
+│   ├── link_auth.rs                             a resposta ao desafio do nó
+│   └── sound.rs                                 os sons de um trabalho: fim e ferramenta
 ├── tests/                                       formatos, planeamento, ecrãs clássicos e ecrãs em todos os idiomas
 ├── docs/                                        as notas do protocolo, os ecrãs clássicos, o guia de ligação e o ficheiro da máquina com todos os valores
 ├── testdata/                                    pequenos ficheiros de exemplo escritos para os testes
@@ -250,7 +260,7 @@ O README e os textos existem em inglês, espanhol, francês, italiano, alemão, 
 ## 📚 Documentação
 
 * [Notas do protocolo](docs/PROTOCOL.md): o que se sabe sobre como a unidade de controlo é comandada e o que continua a ser uma hipótese.
-* [Ligação e afinação](docs/CONNECTION.md): o ficheiro da máquina, as três ligações e cada valor
+* [Ligação e afinação](docs/CONNECTION.md): o ficheiro da máquina, as três ligações e cada valor ([exemplo](docs/machine.cfg.example))
 * [Os ecrãs clássicos](docs/CLASSIC.md): como os ecrãs do programa de MS-DOS são reproduzidos e verificados
 * [Registo de alterações](CHANGELOG.md)
 * [Âmbito](docs/SCOPE.md): para que serve o programa, o que não fará e o que nunca decide.

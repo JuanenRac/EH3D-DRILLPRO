@@ -6,6 +6,22 @@ All notable changes to this project are documented here.
 
 ### Changed
 
+- **The workflows are checked by zizmor, as advice:** `.github/workflows/zizmor.yml` calls the shared reusable workflow, pinned by its full commit; only a finding of high severity fails the run, and everything from low severity up is listed in the summary of the run.
+
+- **A clone of a sibling repository is tried again, three times, when the network fails:** the steps of the workflows that clone or fetch a sibling (or the tool of the third-party notices) wait a few seconds and try again before they fail, so that a runner that is slow to reach GitHub does not turn the run red.
+
+- **The Rust job says when the tests leave folders in the temporary folder:** a last step on Linux counts the folders named `eh3d*` or `p3dp_cli_*` that remain and writes a warning; it never fails the job.
+
+- **A `release-checked` profile:** the release build with the checks of overflow on (`cargo test --profile release-checked`), so that an integer that overflows is a panic and not a wrap; the profile of the shipped release is unchanged.
+
+- **`build-test.sh` and `build-test.bat`:** a build that is checked and not kept (`cargo build --release --locked` and `cargo test --no-run --locked`); they never change the version, the manifest or the CHANGELOG.
+
+- **The shared checkers carry the e-mail of the author in their header** (`tools/status_lights.py` and `tools/universal_readme_check.py`), as the other tools do; the body of both is unchanged.
+
+- **The machine file with all its values is linked:** `docs/machine.cfg.example` is named in the list of documents of the eight README files and in `docs/CONNECTION.md`.
+
+- **The Repository Structure lists every source file:** the tree and the picture of the eight README files now name the files of `src/` and `protocol/src/` that were missing.
+
 - **The head of a hand session has a ceiling in Z and a finite reach (safety, seen on the simulator only):** `TeachSession` (the Offset Teach window of this program and of EH3D-ROUTEPRO) only had a floor at home in Z, so a jog could ask the head to go as deep as a number could say; it now never goes below the depth of the machine (`z_max_depth_mm`, the same the job uses), and a number that is not finite leaves the head where it is. `TeachSession::start`, which had no limit on X and Y, now keeps the head within the travel of the largest table (`TEACH_DEFAULT_REACH_MM`, 495 by 325 mm), as `start_within` already did for the table of the machine file. The rule is one function, `runner::teach_target`, with a test of its edges and a test that a jog of a metre in every axis is cut and the session still comes home. Nothing was tried on a machine.
 
 - The README now starts with the name and e-mail of the author.

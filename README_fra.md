@@ -189,14 +189,24 @@ EH3D-DRILLPRO/
 │   ├── eh3dfile.rs                              projet .eh3d : le travail entre, les plans sortent
 │   ├── i18n.rs texts.rs                         les huit langues et leurs textes
 │   ├── gui.rs console.rs bin/                   la fenêtre, la version terminal et les exécutables
-│   └── server_link.rs cli.rs                    le lien avec EH3D-SERVER et la ligne de commande
+│   ├── server_link.rs cli.rs                    le lien avec EH3D-SERVER et la ligne de commande
+│   ├── lib.rs                                   la racine de la bibliothèque
+│   ├── crash.rs runlog.rs                       le journal des plantages et des travaux
+│   ├── drill_format.rs                          le format d'un fichier de perçage sans format
+│   ├── input_guard.rs                           les limites des fichiers lus
+│   ├── dryrun.rs summary.rs                     l'essai à blanc et le résumé préalable
+│   ├── hold.rs progress.rs                      la pause d'un travail et son avancement
+│   └── server_wire.rs work_contract.rs          les requêtes au serveur et leur contrat
 ├── protocol/src/
 │   ├── safety.rs                                la barrière qui refuse de bouger tant qu'elle n'est pas armée
 │   ├── motion.rs positioner.rs                  mouvement en millimètres avec rampes
 │   ├── execute.rs job.rs                        transformer un travail en flux d'octets
 │   ├── homing.rs latches.rs faulty.rs           la prise de référence, les bits de verrouillage et la liaison qui échoue exprès
 │   ├── serial.rs node.rs nullmodem.rs           port série, nœud et simulateur
-│   └── connection.rs tuning.rs                  le fichier de la machine et ses valeurs de réglage
+│   ├── connection.rs tuning.rs                  le fichier de la machine et ses valeurs de réglage
+│   ├── lib.rs                                   la racine de la crate du protocole
+│   ├── link_auth.rs                             la réponse au défi du nœud
+│   └── sound.rs                                 les sons d'un travail : fin et outil
 ├── tests/                                       formats, planification, écrans classiques et écrans dans toutes les langues
 ├── docs/                                        les notes de protocole, les écrans classiques, le guide de connexion et le fichier de la machine avec toutes ses valeurs
 ├── testdata/                                    petits fichiers d'exemple écrits pour les tests
@@ -250,7 +260,7 @@ Le README et les textes existent en anglais, espagnol, français, italien, allem
 ## 📚 Documentation
 
 * [Notes sur le protocole](docs/PROTOCOL.md): ce que l'on sait de la façon dont l'unité de commande est pilotée et ce qui reste une hypothèse.
-* [Connexion et réglage](docs/CONNECTION.md) : le fichier de la machine, les trois connexions et chaque valeur
+* [Connexion et réglage](docs/CONNECTION.md) : le fichier de la machine, les trois connexions et chaque valeur ([exemple](docs/machine.cfg.example))
 * [Les écrans classiques](docs/CLASSIC.md) : comment les écrans du programme MS-DOS sont reproduits et vérifiés
 * [Journal des modifications](CHANGELOG.md)
 * [Périmètre](docs/SCOPE.md): à quoi sert le programme, ce qu'il ne fera pas et ce qu'il ne décide jamais.

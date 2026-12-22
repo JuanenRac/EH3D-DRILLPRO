@@ -189,14 +189,24 @@ EH3D-DRILLPRO/
 │   ├── eh3dfile.rs                              .eh3d 项目：读入作业，存入计划
 │   ├── i18n.rs texts.rs                         八种语言及其文本
 │   ├── gui.rs console.rs bin/                   窗口、终端版本和可执行文件
-│   └── server_link.rs cli.rs                    与 EH3D-SERVER 的连接和命令行
+│   ├── server_link.rs cli.rs                    与 EH3D-SERVER 的连接和命令行
+│   ├── lib.rs                                   库的入口
+│   ├── crash.rs runlog.rs                       崩溃和已运行作业的记录
+│   ├── drill_format.rs                          未声明格式的钻孔文件的格式
+│   ├── input_guard.rs                           读取文件的限制
+│   ├── dryrun.rs summary.rs                     空运行和作业前摘要
+│   ├── hold.rs progress.rs                      作业的暂停和进度
+│   └── server_wire.rs work_contract.rs          对服务器的请求及其约定
 ├── protocol/src/
 │   ├── safety.rs                                未启用前拒绝运动的保护门
 │   ├── motion.rs positioner.rs                  带加减速的毫米级运动
 │   ├── execute.rs job.rs                        把作业转换成字节流
 │   ├── homing.rs latches.rs faulty.rs           回参考点、锁存位和故意出错的连接
 │   ├── serial.rs node.rs nullmodem.rs           串口、节点和模拟器
-│   └── connection.rs tuning.rs                  机器文件及其调校值
+│   ├── connection.rs tuning.rs                  机器文件及其调校值
+│   ├── lib.rs                                   协议 crate 的入口
+│   ├── link_auth.rs                             对节点质询的应答
+│   └── sound.rs                                 作业提示音：结束和换刀
 ├── tests/                                       格式、作业规划、经典界面和所有语言的界面
 ├── docs/                                        协议说明、经典界面、连接指南和含全部取值的机器文件
 ├── testdata/                                    为测试编写的小型示例文件
@@ -250,7 +260,7 @@ README 和文本提供英语、西班牙语、法语、意大利语、德语、�
 ## 📚 文档
 
 * [协议说明](docs/PROTOCOL.md): 已知的控制单元驱动方式，以及哪些仍是假设。
-* [连接与调整](docs/CONNECTION.md)：机器文件、三种连接方式和每个值
+* [连接与调整](docs/CONNECTION.md)：机器文件、三种连接方式和每个值 ([示例](docs/machine.cfg.example))
 * [经典界面](docs/CLASSIC.md)：如何复现并核对 MS-DOS 程序的界面
 * [更新日志](CHANGELOG.md)
 * [范围](docs/SCOPE.md)： 程序的用途、不做什么，以及永远不由它决定的事。

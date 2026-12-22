@@ -189,14 +189,24 @@ EH3D-DRILLPRO/
 │   ├── eh3dfile.rs                              .eh3d-Projekt: Auftrag hinein, Pläne heraus
 │   ├── i18n.rs texts.rs                         die acht Sprachen und ihre Texte
 │   ├── gui.rs console.rs bin/                   das Fenster, die Terminal-Version und die ausführbaren Programme
-│   └── server_link.rs cli.rs                    die Verbindung zu EH3D-SERVER und die Befehlszeile
+│   ├── server_link.rs cli.rs                    die Verbindung zu EH3D-SERVER und die Befehlszeile
+│   ├── lib.rs                                   die Wurzel der Bibliothek
+│   ├── crash.rs runlog.rs                       das Protokoll von Abstürzen und Aufträgen
+│   ├── drill_format.rs                          das Format einer Bohrdatei ohne Angabe
+│   ├── input_guard.rs                           die Grenzen für die gelesenen Dateien
+│   ├── dryrun.rs summary.rs                     der Probelauf und die Übersicht vorab
+│   ├── hold.rs progress.rs                      die Pause eines Auftrags und sein Fortschritt
+│   └── server_wire.rs work_contract.rs          die Serveranfragen und ihr Vertrag
 ├── protocol/src/
 │   ├── safety.rs                                das Tor, das ohne Scharfstellen nichts bewegt
 │   ├── motion.rs positioner.rs                  Bewegung in Millimetern mit Rampen
 │   ├── execute.rs job.rs                        einen Auftrag in den Byte-Strom umsetzen
 │   ├── homing.rs latches.rs faulty.rs           die Referenzfahrt, die Latch-Bits und die absichtlich fehlerhafte Verbindung
 │   ├── serial.rs node.rs nullmodem.rs           serielle Schnittstelle, Knoten und Simulator
-│   └── connection.rs tuning.rs                  die Maschinendatei und ihre Abstimmwerte
+│   ├── connection.rs tuning.rs                  die Maschinendatei und ihre Abstimmwerte
+│   ├── lib.rs                                   die Wurzel der Protokoll-Crate
+│   ├── link_auth.rs                             die Antwort auf die Knoten-Herausforderung
+│   └── sound.rs                                 die Töne eines Auftrags: Ende, Werkzeug
 ├── tests/                                       Formate, Planung, die klassischen Bildschirme und die Bildschirme in allen Sprachen
 ├── docs/                                        die Protokollnotizen, die klassischen Bildschirme, der Verbindungsleitfaden und die Maschinendatei mit allen Werten
 ├── testdata/                                    kleine Beispieldateien für die Tests
@@ -250,7 +260,7 @@ README und Texte gibt es auf Englisch, Spanisch, Französisch, Italienisch, Deut
 ## 📚 Dokumentation
 
 * [Protokollnotizen](docs/PROTOCOL.md): was über die Ansteuerung der Steuereinheit bekannt ist und was noch eine Hypothese ist.
-* [Verbindung und Abstimmung](docs/CONNECTION.md): die Maschinendatei, die drei Verbindungen und jeder Wert
+* [Verbindung und Abstimmung](docs/CONNECTION.md): die Maschinendatei, die drei Verbindungen und jeder Wert ([Beispiel](docs/machine.cfg.example))
 * [Die klassischen Bildschirme](docs/CLASSIC.md): wie die Bildschirme des MS-DOS-Programms nachgebaut und geprüft werden
 * [Änderungsprotokoll](CHANGELOG.md)
 * [Umfang](docs/SCOPE.md): wofür das Programm da ist, was es nicht tut und was es nie entscheidet.

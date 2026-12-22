@@ -189,14 +189,24 @@ EH3D-DRILLPRO/
 │   ├── eh3dfile.rs                              the .eh3d project: job in, plans out
 │   ├── i18n.rs texts.rs                         the eight languages and their texts
 │   ├── gui.rs console.rs bin/                   the window, the terminal version and the executables
-│   └── server_link.rs cli.rs                    the link to EH3D-SERVER and the command line
+│   ├── server_link.rs cli.rs                    the link to EH3D-SERVER and the command line
+│   ├── lib.rs                                   the root of the library
+│   ├── crash.rs runlog.rs                       the record of a crash and of the jobs run
+│   ├── drill_format.rs                          the format of a drill file that declares none
+│   ├── input_guard.rs                           the limits on the files the programs read
+│   ├── dryrun.rs summary.rs                     the dry run and the summary before a job
+│   ├── hold.rs progress.rs                      the pause of a job and how far it has gone
+│   └── server_wire.rs work_contract.rs          the requests to the server and their contract
 ├── protocol/src/
 │   ├── safety.rs                                the gate that refuses to move until armed
 │   ├── motion.rs positioner.rs                  motion in millimetres with ramps
 │   ├── execute.rs job.rs                        turning a job into the byte stream
 │   ├── homing.rs latches.rs faulty.rs           the reference run, the latch bits and the link that fails on purpose
 │   ├── serial.rs node.rs nullmodem.rs           serial port, node and simulator
-│   └── connection.rs tuning.rs                  the machine file and its tuning values
+│   ├── connection.rs tuning.rs                  the machine file and its tuning values
+│   ├── lib.rs                                   the root of the protocol crate
+│   ├── link_auth.rs                             the answer to the challenge of the node
+│   └── sound.rs                                 the sounds of a job: its end and a tool call
 ├── tests/                                       formats, job planning, the classic screens and the screens in all languages
 ├── docs/                                        the protocol notes, the classic screens, the connection guide and the machine file with all its values
 ├── testdata/                                    small sample files written for the tests
@@ -250,7 +260,7 @@ README and texts exist in English, Spanish, French, Italian, German, Chinese, Ja
 ## 📚 Documentation
 
 * [Protocol notes](docs/PROTOCOL.md): what is known about how the control unit is driven, and what is still a hypothesis.
-* [Connection and tuning](docs/CONNECTION.md): the machine file, the three connections and every value
+* [Connection and tuning](docs/CONNECTION.md): the machine file, the three connections and every value ([example](docs/machine.cfg.example))
 * [The classic screens](docs/CLASSIC.md): how the screens of the MS-DOS program are reproduced and checked
 * [Changelog](CHANGELOG.md)
 * [Scope](docs/SCOPE.md): what the program is for, what it will not do and what it never decides.

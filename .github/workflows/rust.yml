@@ -44,7 +44,10 @@ jobs:
           persist-credentials: false
       - name: Check out the sibling EH3D-COMMON (a path dependency)
         shell: bash
-        run: git init -q ../EH3D-COMMON && git -C ../EH3D-COMMON fetch -q --depth 1 https://github.com/JuanenRac/EH3D-COMMON.git refs/tags/v0.4.4 && git -C ../EH3D-COMMON checkout -q FETCH_HEAD
+        run: |
+          # a clone or a fetch that fails on the network is tried again, three times
+          git() { local n=1; until command git "$@"; do [ "$n" -ge 3 ] && return 1; sleep $((n * 5)); n=$((n + 1)); done; }
+          git init -q ../EH3D-COMMON && git -C ../EH3D-COMMON fetch -q --depth 1 https://github.com/JuanenRac/EH3D-COMMON.git refs/tags/v0.4.4 && git -C ../EH3D-COMMON checkout -q FETCH_HEAD
       - name: Rust toolchain
         shell: bash
         run: rustup toolchain install "$(sed -n 's/^channel = "\(.*\)"/\1/p' rust-toolchain.toml)" --profile minimal --component rustfmt,clippy
@@ -68,7 +71,22 @@ jobs:
         shell: bash
         # the tool is EH3D-COMMON's, fetched by tag in a folder of its own so that it does not depend on the sibling checked out to build
         run: |
+          # a clone or a fetch that fails on the network is tried again, three times
+          git() { local n=1; until command git "$@"; do [ "$n" -ge 3 ] && return 1; sleep $((n * 5)); n=$((n + 1)); done; }
           git init -q "$RUNNER_TEMP/notices"
           git -C "$RUNNER_TEMP/notices" fetch -q --depth 1 https://github.com/JuanenRac/EH3D-COMMON.git refs/tags/v0.4.0
           git -C "$RUNNER_TEMP/notices" checkout -q FETCH_HEAD
           python3 -I "$RUNNER_TEMP/notices/tools/third_party_notices.py" --output docs/THIRD_PARTY_NOTICES --check
+      - name: Folders the tests left in the temporary folder
+        if: always() && runner.os == 'Linux'
+        shell: bash
+        # advice only: it never fails the job
+        run: |
+          left=0
+          for dir in /tmp "${RUNNER_TEMP}"; do
+            count=$(find "${dir}" -maxdepth 1 \( -name 'eh3d*' -o -name 'p3dp_cli_*' \) | wc -l)
+            left=$((left + count))
+          done
+          if [ "${left}" -gt 0 ]; then
+            echo "::warning title=Temporary folders left by the tests::${left} folders named eh3d* or p3dp_cli_* are still in the temporary folder"
+          fi
