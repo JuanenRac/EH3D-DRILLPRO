@@ -809,7 +809,7 @@ impl App {
         let mut used: Vec<u8> = job_holes.iter().map(|h| h.tool).collect();
         used.sort_unstable();
         used.dedup();
-        let rack = crate::job::job_rack_for(self.settings.as_ref(), used.len(), &self.job_options)
+        let rack = crate::job::job_rack_for_tools(self.settings.as_ref(), &used, &self.job_options)
             .map_err(|why| why.message(self.lang))?;
         let (items, _marks) = plan_drill_job_marked(
             &self.job_machine(),
@@ -886,6 +886,14 @@ impl App {
             self.refresh_entries();
             return;
         };
+        // without the machine file there is no table to keep the work in: a machine of this computer is not moved
+        if self.settings.is_none()
+            && self.connection.is_real()
+            && self.connection.kind != ConnectionKind::Server
+        {
+            self.error = Some(tr(self.lang, Text::NoConfigFile).to_string());
+            return;
+        }
         // a closing or a place of the tool changer that cannot be right is turned down here with the sentence the server would give, before anything is planned
         // or sent to the server or to the node
         if let Err(problem) = crate::work_contract::check_rack_options(
@@ -965,14 +973,17 @@ impl App {
         let mut used: Vec<u8> = job_holes.iter().map(|h| h.tool).collect();
         used.sort_unstable();
         used.dedup();
-        let rack =
-            match crate::job::job_rack_for(self.settings.as_ref(), used.len(), &self.job_options) {
-                Ok(rack) => rack,
-                Err(why) => {
-                    self.error = Some(why.message(self.lang));
-                    return;
-                }
-            };
+        let rack = match crate::job::job_rack_for_tools(
+            self.settings.as_ref(),
+            &used,
+            &self.job_options,
+        ) {
+            Ok(rack) => rack,
+            Err(why) => {
+                self.error = Some(why.message(self.lang));
+                return;
+            }
+        };
         let (items, marks) = plan_drill_job_marked(
             &self.job_machine(),
             &tools,
@@ -1299,7 +1310,7 @@ impl App {
                 match (live, input) {
                     // A job on the real machine: Enter answers a dialog, Esc stops it, and once it has ended Esc leaves.
                     (Some(real), Input::Enter) => real.confirm(),
-                    (Some(real), Input::Esc) if !real.finished() => real.cancel(),
+                    (Some(real), Input::Esc) if !real.may_leave() => real.cancel(),
                     (_, Input::Esc) => {
                         self.mode = Mode::Main;
                         self.run = None;
@@ -1728,13 +1739,15 @@ impl App {
             Some(line) if hold != crate::hold::Hold::Impossible => line.to_string(),
             _ => status,
         };
+        let silent = r.real.as_ref().and_then(|x| x.link_line(self.lang));
+        let status = silent.map_or(status, str::to_string);
         let attention = matches!(
             real,
             Some(RunState::WaitPause(_)) | Some(RunState::Failed(_))
         ) || matches!(
             hold,
             crate::hold::Hold::Paused { .. } | crate::hold::Hold::SpindleRestarted
-        );
+        ) || silent.is_some();
         s.text(
             x + 2,
             y + 2,

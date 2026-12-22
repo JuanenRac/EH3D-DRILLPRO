@@ -345,6 +345,37 @@ pub fn job_rack_for(
     tools: usize,
     options: &JobOptions,
 ) -> Result<Option<Rack>, RackRefusal> {
+    // without the numbers of the tools it cannot be told which of them have no place given: when some may not, the places of every turn are needed
+    let unplaced: Vec<usize> = if options.rack_slots.len() < tools {
+        (1..=tools).map(|n| options.rack_first + n).collect()
+    } else {
+        Vec::new()
+    };
+    checked_rack(settings, tools, options, &unplaced)
+}
+
+/// [`job_rack_for`] for a job whose tool numbers are known: each tool goes to the place given to it or to the place of its turn, and every one of those
+/// places has to exist and be within reach.
+pub fn job_rack_for_tools(
+    settings: Option<&MachineSettings>,
+    tools: &[u8],
+    options: &JobOptions,
+) -> Result<Option<Rack>, RackRefusal> {
+    let turns: Vec<usize> = tools
+        .iter()
+        .enumerate()
+        .filter(|(_, t)| !options.rack_slots.iter().any(|(slot, _)| slot == *t))
+        .map(|(n, _)| options.rack_first + n + 1)
+        .collect();
+    checked_rack(settings, tools.len(), options, &turns)
+}
+
+fn checked_rack(
+    settings: Option<&MachineSettings>,
+    tools: usize,
+    options: &JobOptions,
+    turns: &[usize],
+) -> Result<Option<Rack>, RackRefusal> {
     if options.rack_slots.is_empty() && options.rack_carry_slot.is_none() {
         let rack = job_rack(settings, tools + options.rack_first)?;
         return Ok(rack.map(|r| {
@@ -365,6 +396,10 @@ pub fn job_rack_for(
     let mut used: Vec<usize> = vec![0];
     used.extend(options.rack_slots.iter().map(|(_, place)| *place));
     used.extend(options.rack_carry_slot);
+    used.extend_from_slice(turns);
+    if options.rack_carry_in && options.rack_first > 0 && options.rack_carry_slot.is_none() {
+        used.push(options.rack_first);
+    }
     for place in used {
         if place >= rack.places.len() || !rack.defined.get(place).copied().unwrap_or(false) {
             return Err(RackRefusal::Gap(place));

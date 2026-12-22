@@ -105,6 +105,27 @@ pub trait ClassicEngine {
     fn jog(&mut self, _dx: i32, _dy: i32, _dz: i32) {}
     /// The Offset Teach window opened: an engine on a real machine homes it and follows the jogs from now on.
     fn teach_begin(&mut self) {}
+    /// [`ClassicEngine::teach_begin`] with the head taken to `at_mm` after the reference run: what the Offset Teach window shows is where the head is.
+    fn teach_begin_at(&mut self, _at_mm: (f64, f64)) {
+        self.teach_begin();
+    }
+    /// [`ClassicEngine::jog`] for a window that shows where the head is: `false` when the move was not taken (the head is not ready or still moving).
+    fn jog_now(&mut self, dx: i32, dy: i32, dz: i32) -> bool {
+        self.jog(dx, dy, dz);
+        true
+    }
+    /// Stops a head that is being moved by hand. `false` when it was at rest.
+    fn teach_stop(&mut self) -> bool {
+        false
+    }
+    /// While the server of a real job does not answer: the line that says so.
+    fn link_line(&self) -> Option<&'static str> {
+        None
+    }
+    /// Whether the job that was told to stop is still followed (a job on the server is, until the server says it stopped).
+    fn stopping(&self) -> bool {
+        false
+    }
     /// The window closed: the machine goes home again and the drivers go off.
     fn teach_end(&mut self) {}
     /// How the machine is doing, when the window moves a real one.
@@ -287,6 +308,33 @@ impl ClassicEngine for App {
     }
 
     fn teach_begin(&mut self) {
+        self.teach_begin_at((0.0, 0.0));
+    }
+
+    fn jog_now(&mut self, dx: i32, dy: i32, dz: i32) -> bool {
+        const MIL_MM: f64 = 0.0254;
+        self.teach
+            .as_ref()
+            .is_none_or(|t| t.try_jog(dx as f64 * MIL_MM, dy as f64 * MIL_MM, dz as f64 * MIL_MM))
+    }
+
+    fn teach_stop(&mut self) -> bool {
+        self.teach.as_ref().is_some_and(|t| t.stop())
+    }
+
+    fn link_line(&self) -> Option<&'static str> {
+        let real = self.run.as_ref()?.real.as_ref()?;
+        real.link_line(self.lang)
+    }
+
+    fn stopping(&self) -> bool {
+        self.run
+            .as_ref()
+            .and_then(|r| r.real.as_ref())
+            .is_some_and(|r| r.on_server() && !r.finished())
+    }
+
+    fn teach_begin_at(&mut self, at_mm: (f64, f64)) {
         let link = self.teach_link.take();
         self.teach = (self.connection.is_real() || link.is_some()).then(|| {
             let reach = self.settings.as_ref().map_or((495.0, 325.0), |m| m.clip_mm);
@@ -295,6 +343,7 @@ impl ClassicEngine for App {
                 self.connection.clone(),
                 self.job_machine(),
                 reach,
+                at_mm,
             )
         });
     }
@@ -732,6 +781,13 @@ impl ClassicEngine for App {
     }
 
     fn stop(&mut self) {
+        // a job on the server goes on when its screen is left: it is told to stop and followed until it has, or until the server does not answer
+        if let Some(real) = self.run.as_ref().and_then(|r| r.real.as_ref()) {
+            if real.on_server() && !real.may_leave() {
+                real.cancel();
+                return;
+            }
+        }
         self.run = None;
         self.mode = Mode::Main;
     }

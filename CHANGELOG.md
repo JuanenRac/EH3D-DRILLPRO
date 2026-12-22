@@ -4,6 +4,18 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Keeping the old offset no longer adds it twice (safety, seen on the simulator only):** after "Delete old offset? No" the Offset Teach window showed the old offset while the machine stayed at home after its reference run, so Ok saved the offset plus the way moved by hand. The head is now taken to the position the window shows, and no move is taken until it is there.
+
+- **A head moved by hand can be stopped (safety):** Esc (or Abort) during the reference run or a move stops it, the drivers go off and nothing queued runs; the window says so, keeps the old offset and the next press closes it. Keys pressed while the head moves are not queued any more. A window that stopped, or whose session failed, never writes the offset.
+
+- **A busy server does not end the following of a job, nor its stop (safety):** an answer of 503, 429, 401 or 500, or no answer, to the reading of the job keeps it followed; the screen says the server does not answer. The stop is sent first; when the cancel is refused the machine itself is told to stop, and both are asked again. Once a stop was asked and the server stays silent, Esc leaves the screen and the stop is still sent. In the classic screens, Abort of a job on the server now stops it before leaving.
+
+- **The places of the tool changer are checked for every tool:** with only some places given by hand (or only the place of the tool the chuck holds), a tool that goes to the place of its turn needs that place to be defined and within reach, so the changer is never sent to an undefined place.
+
+- **A machine of this computer is not started without its machine file:** with no readable machine file there is no table to keep the work in, so a job on a serial, USB or node connection is refused.
+
 ## [0.3.1] - Checked arithmetic in the release build and tidier CI
 
 ### Changed

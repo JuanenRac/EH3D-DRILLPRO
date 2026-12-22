@@ -279,7 +279,9 @@ impl<E: ClassicEngine> ClassicApp<E> {
                     }
                     Act::Dlg(Dlg::Abort) if self.engine.question().is_some() => {
                         self.engine.answer(false);
-                        self.dialog = Dialog::None;
+                        if !self.engine.stopping() {
+                            self.dialog = Dialog::None;
+                        }
                     }
                     _ => {}
                 }
@@ -348,7 +350,9 @@ impl<E: ClassicEngine> ClassicApp<E> {
         };
         if abort {
             self.engine.answer(false);
-            self.dialog = Dialog::None;
+            if !self.engine.stopping() {
+                self.dialog = Dialog::None;
+            }
         }
     }
 
@@ -361,7 +365,9 @@ impl<E: ClassicEngine> ClassicApp<E> {
     fn abort_job(&mut self) {
         self.interrupted = false;
         self.engine.stop();
-        self.dialog = Dialog::None;
+        if !self.engine.stopping() {
+            self.dialog = Dialog::None;
+        }
     }
 
     /// The window after Esc during the job: INTERRUPTED, what next, Cont. and Abort.
@@ -2995,6 +3001,14 @@ impl<E: ClassicEngine> ClassicApp<E> {
 
     // ------------------------------------------------------------------------------------------ the job
 
+    /// The strip above the job window while the server does not answer.
+    fn render_link_line(&self, s: &mut Screen) {
+        if let Some(line) = self.engine.link_line() {
+            let n = str_width(line);
+            alert_strip(s, 40usize.saturating_sub(n / 2 + 1), 2, n + 2, line);
+        }
+    }
+
     fn render_running(&self, s: &mut Screen) {
         if !self.engine.started() {
             // the homing: a flat window with the title and the red strip
@@ -3010,9 +3024,11 @@ impl<E: ClassicEngine> ClassicApp<E> {
             let n = str_width(hint);
             let x = 10 + 60usize.saturating_sub(n).div_ceil(2);
             alert_strip(s, x - 1, 11, n + 2, hint);
+            self.render_link_line(s);
             return;
         }
         window(s, 12, 4, 55, 15, "", false);
+        self.render_link_line(s);
         let status = if self.engine.done() == 0 {
             CText::JStartPos
         } else {

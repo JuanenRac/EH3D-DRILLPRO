@@ -56,6 +56,8 @@ pub(crate) struct TeachDlg {
     max_z: f64,
     /// Reach of X and Y in mm (the clip of the machine): the head never leaves 0..reach.
     reach: (f64, f64),
+    /// A move was stopped: where the head is is no longer known.
+    stopped: bool,
 }
 
 impl TeachDlg {
@@ -142,8 +144,11 @@ impl<E: ClassicEngine> ClassicApp<E> {
         };
         let max_z = self.engine.settings().map_or(37.3, |m| m.z_max_depth_mm);
         let reach = self.engine.settings().map_or((495.0, 325.0), |m| m.clip_mm);
-        // on a real machine it homes now and follows the window from here on
-        self.engine.teach_begin();
+        // the window starts where the head will be: within the table, and on a real machine the head is taken there after it has homed
+        let mil = |v: i32, top: f64| v.clamp(0, ((top / MIL_MM).floor() as i32).max(0));
+        let (x, y) = (mil(x, reach.0), mil(y, reach.1));
+        self.engine
+            .teach_begin_at((TeachDlg::mm(x), TeachDlg::mm(y)));
         Flow::to(Dialog::Teach(Box::new(TeachDlg {
             x,
             y,
@@ -155,6 +160,7 @@ impl<E: ClassicEngine> ClassicApp<E> {
             tool: 1,
             max_z,
             reach,
+            stopped: false,
         })))
     }
 
@@ -225,16 +231,18 @@ impl<E: ClassicEngine> ClassicApp<E> {
                 t.origin = (t.x, t.y);
                 t.points.clear();
             }
-            TeachBtn::PlusPos if t.teach => t.points.push(t.relative()),
+            TeachBtn::PlusPos if t.teach && !t.stopped => t.points.push(t.relative()),
             TeachBtn::MinusPos if t.teach => {
                 t.points.pop();
             }
-            TeachBtn::Mod if t.teach => {
+            TeachBtn::Mod if t.teach && !t.stopped => {
                 let here = t.relative();
                 if let Some(last) = t.points.last_mut() {
                     *last = here;
                 }
             }
+            // a head that moves is stopped first; the window is closed by the next press
+            TeachBtn::Abort if self.engine.teach_stop() => t.stopped = true,
             TeachBtn::Abort if !t.teach => return Flow::Close,
             TeachBtn::Ok => return self.teach_ok(t),
             _ => {}
@@ -243,11 +251,16 @@ impl<E: ClassicEngine> ClassicApp<E> {
     }
 
     fn teach_jog(&mut self, t: &mut TeachDlg, dx: i32, dy: i32, dz: i32) {
+        if t.stopped {
+            return;
+        }
         let before = (t.x, t.y, t.z);
         t.jog(dx, dy, dz);
-        // the machine follows by what the position really moved
-        self.engine
-            .jog(t.x - before.0, t.y - before.1, t.z - before.2);
+        // the machine follows by what the position really moved; a move it does not take is not counted
+        let moved = (t.x - before.0, t.y - before.1, t.z - before.2);
+        if moved != (0, 0, 0) && !self.engine.jog_now(moved.0, moved.1, moved.2) {
+            (t.x, t.y, t.z) = before;
+        }
     }
 
     /// Ok: in Teach-In mode the file is offered; otherwise the position becomes the Offset of the form.
@@ -262,7 +275,12 @@ impl<E: ClassicEngine> ClassicApp<E> {
                 teach: Box::new(copy),
             });
         }
-        if !t.teach {
+        // a position the head did not reach is never made the offset
+        let failed = matches!(
+            self.engine.teach_state(),
+            Some(crate::runner::TeachState::Failed(_))
+        );
+        if !t.teach && !t.stopped && !failed {
             let round = |mil: i32| (TeachDlg::mm(mil) * 100.0).round() / 100.0;
             self.form.offset = (round(t.x), round(t.y));
             self.apply_form();
@@ -391,6 +409,10 @@ impl<E: ClassicEngine> ClassicApp<E> {
         }
 
         match self.engine.teach_state() {
+            _ if t.stopped => {
+                let line = crate::texts::tr(self.lang(), crate::texts::Text::Stopped);
+                label(s, 9, 20, line);
+            }
             Some(crate::runner::TeachState::Homing) => {
                 label(s, 9, 20, self.t(CText::HomingXy));
             }
@@ -458,6 +480,7 @@ mod reach_tests {
             tool: 1,
             max_z: 37.3,
             reach,
+            stopped: false,
         }
     }
 
