@@ -287,9 +287,11 @@ impl ClassicEngine for App {
     }
 
     fn teach_begin(&mut self) {
-        self.teach = self.connection.is_real().then(|| {
+        let link = self.teach_link.take();
+        self.teach = (self.connection.is_real() || link.is_some()).then(|| {
             let reach = self.settings.as_ref().map_or((495.0, 325.0), |m| m.clip_mm);
-            crate::runner::TeachSession::start_within(
+            crate::runner::TeachSession::start_with_link(
+                link,
                 self.connection.clone(),
                 self.job_machine(),
                 reach,

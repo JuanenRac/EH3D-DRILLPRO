@@ -125,6 +125,8 @@ pub struct App {
     pub lang: Lang,
     /// The machine moved by hand while the Offset Teach window is open (a real connection only).
     pub(crate) teach: Option<crate::runner::TeachSession>,
+    /// The link the next hand session uses instead of the one of the connection (a simulator that is watched).
+    pub(crate) teach_link: Option<Box<dyn crate::protocol::Transport + Send>>,
     pub(crate) mode: Mode,
     pub(crate) dir: PathBuf,
     pub(crate) entries: Vec<Entry>,
@@ -224,6 +226,7 @@ impl App {
             geometry,
             run: None,
             teach: None,
+            teach_link: None,
             board_mm,
             connection: ConnectionConfig::default(),
             summary: None,
@@ -1075,6 +1078,12 @@ impl App {
     }
 
     /// Machine data for the job: from the configuration file when it was read, defaults otherwise.
+    /// The next hand session of the Offset window runs over this link instead of the one of the connection, also in the demonstration (a simulator that is
+    /// watched).
+    pub fn set_teach_link(&mut self, link: Box<dyn crate::protocol::Transport + Send>) {
+        self.teach_link = Some(link);
+    }
+
     pub(crate) fn job_machine(&self) -> JobMachine {
         let mut machine = crate::job::job_machine(
             self.settings.as_ref(),

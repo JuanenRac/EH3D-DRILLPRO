@@ -690,6 +690,16 @@ impl TeachSession {
     /// `reach_mm` is the travel of X and Y from home: a jog never takes the head outside it, and never below the depth of
     /// the machine (`jm.max_depth_mm`, Z downwards from home).
     pub fn start_within(config: ConnectionConfig, jm: JobMachine, reach_mm: (f64, f64)) -> Self {
+        Self::start_with_link(None, config, jm, reach_mm)
+    }
+
+    /// [`TeachSession::start_within`] over a link already made instead of the one of `config` (a simulator that is watched).
+    pub fn start_with_link(
+        link: Option<Box<dyn crate::protocol::Transport + Send>>,
+        config: ConnectionConfig,
+        jm: JobMachine,
+        reach_mm: (f64, f64),
+    ) -> Self {
         let state = Arc::new(Mutex::new(TeachState::Homing));
         let cancel = Arc::new(AtomicBool::new(false));
         let (tx, rx) = std::sync::mpsc::channel::<TeachCmd>();
@@ -707,9 +717,12 @@ impl TeachSession {
                         "the Offset window does not move a machine through the server".into(),
                     );
                 }
-                let link = config
-                    .open()
-                    .map_err(|e| format!("{}: {e}", config.describe()))?;
+                let link = match link {
+                    Some(link) => link,
+                    None => config
+                        .open()
+                        .map_err(|e| format!("{}: {e}", config.describe()))?,
+                };
                 let mut machine = Machine::new(link);
                 machine.set_pacing(config.pacing());
                 machine.set_tuning(config.tuning);
