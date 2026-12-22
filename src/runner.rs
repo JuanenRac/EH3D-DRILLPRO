@@ -634,6 +634,43 @@ impl Hooks for NoDialogs {
     }
 }
 
+/// The travel of X and Y of the largest table, in mm: what [`TeachSession::start`] allows when the caller does not say its own.
+pub const TEACH_DEFAULT_REACH_MM: (f64, f64) = (495.0, 325.0);
+
+/// The deepest the head of a hand session may go, in mm below home: the depth of the machine, and never a number that is not finite.
+fn teach_z_ceiling(jm: &JobMachine) -> f64 {
+    if jm.max_depth_mm.is_finite() {
+        jm.max_depth_mm.max(0.0)
+    } else {
+        0.0
+    }
+}
+
+/// Where a jog of a hand session takes the head: X and Y stay on the table (0 to `reach_mm`), Z stays between home (0) and
+/// `z_ceiling_mm` (Z downwards). A move that is not a finite number leaves the head where it is.
+pub fn teach_target(
+    pos: (f64, f64),
+    z: f64,
+    delta: (f64, f64, f64),
+    reach_mm: (f64, f64),
+    z_ceiling_mm: f64,
+) -> ((f64, f64), f64) {
+    let step = |from: f64, by: f64, top: f64| {
+        if by.is_finite() {
+            (from + by).clamp(0.0, top.max(0.0))
+        } else {
+            from
+        }
+    };
+    (
+        (
+            step(pos.0, delta.0, reach_mm.0),
+            step(pos.1, delta.1, reach_mm.1),
+        ),
+        step(z, delta.2, z_ceiling_mm),
+    )
+}
+
 /// The machine moved by hand: it homes when the session starts, follows every [`TeachSession::jog`] and homes again at the end.
 /// Used by the Offset Teach window of DRILLPRO and ROUTEPRO.
 pub struct TeachSession {
@@ -644,17 +681,20 @@ pub struct TeachSession {
 }
 
 impl TeachSession {
-    /// A session with no limit of its own on X and Y (the one of the first versions): the program that calls it keeps the head on the table.
+    /// A session within the travel of the largest table ([`TEACH_DEFAULT_REACH_MM`]); a program that knows its own table calls
+    /// [`TeachSession::start_within`]. The head never goes deeper than the depth of the machine (`jm.max_depth_mm`) either.
     pub fn start(config: ConnectionConfig, jm: JobMachine) -> Self {
-        Self::start_within(config, jm, (f64::INFINITY, f64::INFINITY))
+        Self::start_within(config, jm, TEACH_DEFAULT_REACH_MM)
     }
 
-    /// `reach_mm` is the travel of X and Y from home: a jog never takes the head outside it.
+    /// `reach_mm` is the travel of X and Y from home: a jog never takes the head outside it, and never below the depth of
+    /// the machine (`jm.max_depth_mm`, Z downwards from home).
     pub fn start_within(config: ConnectionConfig, jm: JobMachine, reach_mm: (f64, f64)) -> Self {
         let state = Arc::new(Mutex::new(TeachState::Homing));
         let cancel = Arc::new(AtomicBool::new(false));
         let (tx, rx) = std::sync::mpsc::channel::<TeachCmd>();
         let (st, cn) = (state.clone(), cancel.clone());
+        let z_ceiling = teach_z_ceiling(&jm);
         let handle = thread::spawn(move || {
             let set = |s: TeachState| {
                 if let Ok(mut g) = st.lock() {
@@ -705,16 +745,13 @@ impl TeachSession {
                             return Ok(());
                         }
                         Ok(TeachCmd::Jog(dx, dy, dz)) => {
-                            let to = (
-                                (pos.0 + dx).clamp(0.0, reach_mm.0.max(0.0)),
-                                (pos.1 + dy).clamp(0.0, reach_mm.1.max(0.0)),
-                            );
+                            let (to, new_z) =
+                                teach_target(pos, z, (dx, dy, dz), reach_mm, z_ceiling);
                             let mut steps = Vec::new();
                             if dx != 0.0 || dy != 0.0 {
                                 steps.extend(rapid_xy(pos, to, &g));
                             }
                             if dz != 0.0 {
-                                let new_z = (z + dz).max(0.0);
                                 let d = new_z - z;
                                 if d != 0.0 {
                                     steps.extend(z_move(d.abs(), d > 0.0, g.z_max_feed(), &g));

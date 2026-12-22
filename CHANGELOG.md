@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ### Changed
 
+- **The head of a hand session has a ceiling in Z and a finite reach (safety, seen on the simulator only):** `TeachSession` (the Offset Teach window of this program and of EH3D-ROUTEPRO) only had a floor at home in Z, so a jog could ask the head to go as deep as a number could say; it now never goes below the depth of the machine (`z_max_depth_mm`, the same the job uses), and a number that is not finite leaves the head where it is. `TeachSession::start`, which had no limit on X and Y, now keeps the head within the travel of the largest table (`TEACH_DEFAULT_REACH_MM`, 495 by 325 mm), as `start_within` already did for the table of the machine file. The rule is one function, `runner::teach_target`, with a test of its edges and a test that a jog of a metre in every axis is cut and the session still comes home. Nothing was tried on a machine.
+
 - The README now starts with the name and e-mail of the author.
 
 - **The exit codes of `drillpro-plan` and of the machine-file commands follow the one convention of the suite:** 0 means done, 1 means a check was not passed or the work could not be done (a project that is out of date, `--check` far from the course, a file that cannot be read), and 2 means a wrong use (unknown option or value, a missing argument, a project name that does not exist). The former 2 for an out-of-date project and the former 3 for a check outside the course are now 1; the reason stays in the message, not in the number. `--machines` and `--server-status` end with 1 when the machine file cannot be read and with 2 when it names no server. Eight new tests cover each code, and the READMEs in the eight languages tell it.

@@ -67,3 +67,56 @@ fn a_jog_outside_the_reach_or_after_the_session_is_dropped_never_hangs() {
     s.end();
     wait_for(&s, TeachState::Finished);
 }
+
+#[test]
+fn the_head_of_a_hand_session_never_goes_below_the_depth_of_the_machine_or_above_home() {
+    use eh3d_drillpro::runner::teach_target;
+    let reach = (100.0, 80.0);
+    // Z is downwards: a jog far below stops at the ceiling, one far above stops at home
+    let (_, z) = teach_target((0.0, 0.0), 0.0, (0.0, 0.0, 1.0e9), reach, 37.3);
+    assert_eq!(z, 37.3);
+    let (_, z) = teach_target((0.0, 0.0), 10.0, (0.0, 0.0, -50.0), reach, 37.3);
+    assert_eq!(z, 0.0);
+    // inside the travel nothing is cut
+    let (to, z) = teach_target((10.0, 20.0), 5.0, (1.5, -2.5, 3.0), reach, 37.3);
+    assert_eq!((to, z), ((11.5, 17.5), 8.0));
+    // X and Y stay on the table
+    let (to, _) = teach_target((90.0, 70.0), 0.0, (50.0, 50.0, 0.0), reach, 37.3);
+    assert_eq!(to, (100.0, 80.0));
+    let (to, _) = teach_target((5.0, 5.0), 0.0, (-50.0, -50.0, 0.0), reach, 37.3);
+    assert_eq!(to, (0.0, 0.0));
+    // a number that is not finite leaves the head where it is
+    let (to, z) = teach_target(
+        (5.0, 6.0),
+        7.0,
+        (f64::NAN, f64::INFINITY, f64::NEG_INFINITY),
+        reach,
+        37.3,
+    );
+    assert_eq!((to, z), ((5.0, 6.0), 7.0));
+    // no ceiling that is not a number lets the head down
+    let (_, z) = teach_target((0.0, 0.0), 0.0, (0.0, 0.0, 5.0), reach, f64::NAN);
+    assert_eq!(z, 0.0);
+}
+
+#[test]
+fn a_session_started_without_a_reach_keeps_a_finite_one_and_a_deep_jog_still_finishes() {
+    use eh3d_drillpro::runner::TEACH_DEFAULT_REACH_MM;
+    assert!(TEACH_DEFAULT_REACH_MM.0.is_finite() && TEACH_DEFAULT_REACH_MM.1.is_finite());
+    let jm = eh3d_drillpro::job::job_machine(
+        None,
+        eh3d_drillpro::protocol::motion::Geometry::default(),
+        &ConnectionConfig::default(),
+        1.6,
+    );
+    let config = ConnectionConfig {
+        home_signal: false,
+        ..ConnectionConfig::default()
+    };
+    let s = TeachSession::start(config, jm);
+    wait_for(&s, TeachState::Ready);
+    // a jog of a metre down and across is cut to the machine, and the session still comes home
+    s.jog(1000.0, 1000.0, 1000.0);
+    s.end();
+    wait_for(&s, TeachState::Finished);
+}
