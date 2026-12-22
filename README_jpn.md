@@ -189,14 +189,24 @@ EH3D-DRILLPRO/
 │   ├── eh3dfile.rs                              .eh3d プロジェクト：ジョブから計画へ
 │   ├── i18n.rs texts.rs                         8 言語とそのテキスト
 │   ├── gui.rs console.rs bin/                   ウィンドウ、ターミナル版、実行ファイル
-│   └── server_link.rs cli.rs                    EH3D-SERVER への接続とコマンドライン
+│   ├── server_link.rs cli.rs                    EH3D-SERVER への接続とコマンドライン
+│   ├── lib.rs                                   ライブラリの入口
+│   ├── crash.rs runlog.rs                       クラッシュと実行した作業の記録
+│   ├── drill_format.rs                          形式を宣言しないドリルファイルの形式
+│   ├── input_guard.rs                           読み込むファイルの上限
+│   ├── dryrun.rs summary.rs                     ドライランと作業前の概要
+│   ├── hold.rs progress.rs                      作業の一時停止と進み具合
+│   └── server_wire.rs work_contract.rs          サーバーへの要求とその取り決め
 ├── protocol/src/
 │   ├── safety.rs                                アームされるまで動かさないゲート
 │   ├── motion.rs positioner.rs                  ランプ付きのミリ単位の動作
 │   ├── execute.rs job.rs                        作業をバイトストリームに変換
 │   ├── homing.rs latches.rs faulty.rs           原点復帰、ラッチビット、わざと故障させる接続
 │   ├── serial.rs node.rs nullmodem.rs           シリアルポート、ノード、シミュレーター
-│   └── connection.rs tuning.rs                  マシンファイルとその調整値
+│   ├── connection.rs tuning.rs                  マシンファイルとその調整値
+│   ├── lib.rs                                   プロトコルクレートの入口
+│   ├── link_auth.rs                             ノードのチャレンジへの応答
+│   └── sound.rs                                 作業の音：終了と工具の要求
 ├── tests/                                       形式、作業計画、従来の画面、全言語の画面
 ├── docs/                                        プロトコルノート、従来の画面、接続ガイド、全項目入りのマシンファイル
 ├── testdata/                                    テスト用に書いた小さなサンプルファイル
@@ -250,7 +260,7 @@ README とテキストは、英語、スペイン語、フランス語、イタ�
 ## 📚 ドキュメント
 
 * [プロトコルのメモ](docs/PROTOCOL.md): 制御ユニットの駆動方法についてわかっていること、およびまだ仮説にとどまっていること。
-* [接続と調整](docs/CONNECTION.md)：機械ファイル、3 つの接続方法、各値
+* [接続と調整](docs/CONNECTION.md)：機械ファイル、3 つの接続方法、各値 ([例](docs/machine.cfg.example))
 * [従来の画面](docs/CLASSIC.md)：MS-DOS プログラムの画面をどのように再現し検証するか
 * [変更履歴](CHANGELOG.md)
 * [スコープ](docs/SCOPE.md)： このプログラムの目的、行わないこと、決して判断しないこと。

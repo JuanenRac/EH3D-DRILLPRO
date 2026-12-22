@@ -2,6 +2,8 @@
   "repo": "EH3D-DRILLPRO",
   "exempt": [
     "build.rs",
+    "build-test.bat",
+    "build-test.sh",
     "test.bat",
     "test.sh"
   ],
@@ -128,6 +130,101 @@
             "zh": "与 EH3D-SERVER 的连接和命令行",
             "pt": "a ligação ao EH3D-SERVER e a linha de comandos"
           }
+        },
+        {
+          "name": "lib.rs",
+          "desc": {
+            "en": "the root of the library",
+            "es": "la raíz de la biblioteca",
+            "de": "die Wurzel der Bibliothek",
+            "fr": "la racine de la bibliothèque",
+            "it": "la radice della libreria",
+            "ja": "ライブラリの入口",
+            "zh": "库的入口",
+            "pt": "a raiz da biblioteca"
+          }
+        },
+        {
+          "name": "crash.rs  runlog.rs",
+          "tree_name": "crash.rs runlog.rs",
+          "desc": {
+            "en": "the record of a crash and of the jobs run",
+            "es": "el registro de fallos y de trabajos lanzados",
+            "de": "das Protokoll von Abstürzen und Aufträgen",
+            "fr": "le journal des plantages et des travaux",
+            "it": "il registro degli arresti e dei lavori",
+            "ja": "クラッシュと実行した作業の記録",
+            "zh": "崩溃和已运行作业的记录",
+            "pt": "o registo de falhas e de trabalhos"
+          }
+        },
+        {
+          "name": "drill_format.rs",
+          "desc": {
+            "en": "the format of a drill file that declares none",
+            "es": "el formato de un fichero de taladros sin formato",
+            "de": "das Format einer Bohrdatei ohne Angabe",
+            "fr": "le format d'un fichier de perçage sans format",
+            "it": "il formato di un file di foratura senza formato",
+            "ja": "形式を宣言しないドリルファイルの形式",
+            "zh": "未声明格式的钻孔文件的格式",
+            "pt": "o formato de um ficheiro de furos sem formato"
+          }
+        },
+        {
+          "name": "input_guard.rs",
+          "desc": {
+            "en": "the limits on the files the programs read",
+            "es": "los límites de los ficheros que se leen",
+            "de": "die Grenzen für die gelesenen Dateien",
+            "fr": "les limites des fichiers lus",
+            "it": "i limiti dei file letti",
+            "ja": "読み込むファイルの上限",
+            "zh": "读取文件的限制",
+            "pt": "os limites dos ficheiros lidos"
+          }
+        },
+        {
+          "name": "dryrun.rs  summary.rs",
+          "tree_name": "dryrun.rs summary.rs",
+          "desc": {
+            "en": "the dry run and the summary before a job",
+            "es": "la prueba en seco y el resumen previo",
+            "de": "der Probelauf und die Übersicht vorab",
+            "fr": "l'essai à blanc et le résumé préalable",
+            "it": "la prova a vuoto e il riepilogo",
+            "ja": "ドライランと作業前の概要",
+            "zh": "空运行和作业前摘要",
+            "pt": "o ensaio em seco e o resumo prévio"
+          }
+        },
+        {
+          "name": "hold.rs  progress.rs",
+          "tree_name": "hold.rs progress.rs",
+          "desc": {
+            "en": "the pause of a job and how far it has gone",
+            "es": "la pausa de un trabajo y su progreso",
+            "de": "die Pause eines Auftrags und sein Fortschritt",
+            "fr": "la pause d'un travail et son avancement",
+            "it": "la pausa di un lavoro e il suo avanzamento",
+            "ja": "作業の一時停止と進み具合",
+            "zh": "作业的暂停和进度",
+            "pt": "a pausa de um trabalho e o seu progresso"
+          }
+        },
+        {
+          "name": "server_wire.rs  work_contract.rs",
+          "tree_name": "server_wire.rs work_contract.rs",
+          "desc": {
+            "en": "the requests to the server and their contract",
+            "es": "las peticiones al servidor y su contrato",
+            "de": "die Serveranfragen und ihr Vertrag",
+            "fr": "les requêtes au serveur et leur contrat",
+            "it": "le richieste al server e il loro contratto",
+            "ja": "サーバーへの要求とその取り決め",
+            "zh": "对服务器的请求及其约定",
+            "pt": "os pedidos ao servidor e o seu contrato"
+          }
         }
       ]
     },
@@ -227,6 +324,45 @@
             "ja": "マシンファイルとその調整値",
             "zh": "机器文件及其调校值",
             "pt": "o ficheiro da máquina e os seus valores de ajuste"
+          }
+        },
+        {
+          "name": "lib.rs",
+          "desc": {
+            "en": "the root of the protocol crate",
+            "es": "la raíz del crate del protocolo",
+            "de": "die Wurzel der Protokoll-Crate",
+            "fr": "la racine de la crate du protocole",
+            "it": "la radice della crate del protocollo",
+            "ja": "プロトコルクレートの入口",
+            "zh": "协议 crate 的入口",
+            "pt": "a raiz da crate do protocolo"
+          }
+        },
+        {
+          "name": "link_auth.rs",
+          "desc": {
+            "en": "the answer to the challenge of the node",
+            "es": "la respuesta al desafío del nodo",
+            "de": "die Antwort auf die Knoten-Herausforderung",
+            "fr": "la réponse au défi du nœud",
+            "it": "la risposta alla sfida del nodo",
+            "ja": "ノードのチャレンジへの応答",
+            "zh": "对节点质询的应答",
+            "pt": "a resposta ao desafio do nó"
+          }
+        },
+        {
+          "name": "sound.rs",
+          "desc": {
+            "en": "the sounds of a job: its end and a tool call",
+            "es": "los sonidos de un trabajo: fin y herramienta",
+            "de": "die Töne eines Auftrags: Ende, Werkzeug",
+            "fr": "les sons d'un travail : fin et outil",
+            "it": "i suoni di un lavoro: fine e utensile",
+            "ja": "作業の音：終了と工具の要求",
+            "zh": "作业提示音：结束和换刀",
+            "pt": "os sons de um trabalho: fim e ferramenta"
           }
         }
       ]

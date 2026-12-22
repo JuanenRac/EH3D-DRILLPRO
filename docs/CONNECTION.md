@@ -1,6 +1,6 @@
 # Connecting to the machine, and tuning it
 
-DRILLPRO and ROUTEPRO read **one small file, the machine file**, to know how a job reaches the machine and how fast and how gently it may move. The two programs share it. Without it they run on the built-in simulator and move nothing.
+DRILLPRO and ROUTEPRO read **one small file, the machine file**, to know how a job reaches the machine and how fast and how gently it may move. The two programs share it. Without it they run on the built-in simulator and move nothing. A file with every value and its default is [machine.cfg.example](machine.cfg.example).
 
 ## Machines
 

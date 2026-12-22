@@ -189,14 +189,24 @@ EH3D-DRILLPRO/
 │   ├── eh3dfile.rs                              proyecto .eh3d: entra el trabajo, salen planes
 │   ├── i18n.rs texts.rs                         los ocho idiomas y sus textos
 │   ├── gui.rs console.rs bin/                   la ventana, la versión de terminal y los ejecutables
-│   └── server_link.rs cli.rs                    el enlace con EH3D-SERVER y la línea de órdenes
+│   ├── server_link.rs cli.rs                    el enlace con EH3D-SERVER y la línea de órdenes
+│   ├── lib.rs                                   la raíz de la biblioteca
+│   ├── crash.rs runlog.rs                       el registro de fallos y de trabajos lanzados
+│   ├── drill_format.rs                          el formato de un fichero de taladros sin formato
+│   ├── input_guard.rs                           los límites de los ficheros que se leen
+│   ├── dryrun.rs summary.rs                     la prueba en seco y el resumen previo
+│   ├── hold.rs progress.rs                      la pausa de un trabajo y su progreso
+│   └── server_wire.rs work_contract.rs          las peticiones al servidor y su contrato
 ├── protocol/src/
 │   ├── safety.rs                                la compuerta que impide mover hasta armar
 │   ├── motion.rs positioner.rs                  movimiento en milímetros con rampas
 │   ├── execute.rs job.rs                        convertir un trabajo en el flujo de bytes
 │   ├── homing.rs latches.rs faulty.rs           la marcha de referencia, los bits de enclavamiento y el enlace que falla a propósito
 │   ├── serial.rs node.rs nullmodem.rs           puerto serie, nodo y simulador
-│   └── connection.rs tuning.rs                  el archivo de la máquina y sus valores de ajuste
+│   ├── connection.rs tuning.rs                  el archivo de la máquina y sus valores de ajuste
+│   ├── lib.rs                                   la raíz del crate del protocolo
+│   ├── link_auth.rs                             la respuesta al desafío del nodo
+│   └── sound.rs                                 los sonidos de un trabajo: fin y herramienta
 ├── tests/                                       formatos, planificación, pantallas clásicas y pantallas en todos los idiomas
 ├── docs/                                        las notas del protocolo, las pantallas clásicas, la guía de conexión y el archivo de la máquina con todos sus valores
 ├── testdata/                                    pequeños archivos de muestra escritos para las pruebas
@@ -250,7 +260,7 @@ El README y los textos existen en inglés, español, francés, italiano, alemán
 ## 📚 Documentación
 
 * [Notas del protocolo](docs/PROTOCOL.md): lo que se sabe de cómo se maneja la unidad de control y lo que sigue siendo una hipótesis.
-* [Conexión y ajuste](docs/CONNECTION.md): el fichero de la máquina, las tres conexiones y cada valor
+* [Conexión y ajuste](docs/CONNECTION.md): el fichero de la máquina, las tres conexiones y cada valor ([ejemplo](docs/machine.cfg.example))
 * [Las pantallas clásicas](docs/CLASSIC.md): cómo se reproducen y se comprueban las pantallas del programa de MS-DOS
 * [Registro de cambios](CHANGELOG.md)
 * [Alcance](docs/SCOPE.md): para qué sirve el programa, qué no hará y qué no decide nunca.
