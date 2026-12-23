@@ -33,7 +33,7 @@ fn changer(missing: usize) -> MachineSettings {
     m.auto_change = true;
     m.rack = RackSetup::default();
     m.atc = rack_line((320.0, 40.0, 30.0), (320.0, 120.0, 30.0), 5);
-    m.atc.retain(|a| a.index != missing);
+    m.atc.retain(|a| usize::from(a.index) != missing);
     m
 }
 

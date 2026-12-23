@@ -6,6 +6,7 @@ All notable changes to this project are documented here.
 
 ### Fixed
 
+- **A test of the job limits compiles again (tests only):** the number of a tool place was compared with a number of another type.
 - **Keeping the old offset no longer adds it twice (safety, seen on the simulator only):** after "Delete old offset? No" the Offset Teach window showed the old offset while the machine stayed at home after its reference run, so Ok saved the offset plus the way moved by hand. The head is now taken to the position the window shows, and no move is taken until it is there.
 
 - **A head moved by hand can be stopped (safety):** Esc (or Abort) during the reference run or a move stops it, the drivers go off and nothing queued runs; the window says so, keeps the old offset and the next press closes it. Keys pressed while the head moves are not queued any more. A window that stopped, or whose session failed, never writes the offset.
