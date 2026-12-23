@@ -89,6 +89,15 @@ fn the_basic_configuration_is_read_whole() {
     let t = tools::parse(&latin1(&root("config/DRILLPRO.DTD")));
     assert_eq!(t.len(), 15);
     assert!(t.iter().any(|t| t.number == 1));
+    // as shipped every tool goes right through the board, and only a little into the base sheet
+    for tool in &t {
+        assert!(
+            tool.extra_stroke_mm > 0.0 && tool.extra_stroke_mm <= 1.5,
+            "tool {}: {} mm",
+            tool.number,
+            tool.extra_stroke_mm
+        );
+    }
 }
 
 #[test]

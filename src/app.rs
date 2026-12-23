@@ -1016,7 +1016,9 @@ impl App {
                 return;
             }
             if tuning.confirm_start && !self.summary_ok {
-                self.summary = Some(summary.lines(self.lang));
+                let mut lines = summary.lines(self.lang);
+                lines.extend(stroke_lines(self.lang, &self.tools, &used));
+                self.summary = Some(lines);
                 self.mode = Mode::ConfirmStart;
                 return;
             }
@@ -1965,6 +1967,48 @@ impl TextApp for App {
     }
     fn wants_quit(&self) -> bool {
         self.quit
+    }
+}
+
+/// What the confirmation of a real machine says about the stroke: every tool of the job with how far its tip goes below the board (0.00: only to its
+/// underside, so the holes may not go right through).
+fn stroke_lines(lang: Lang, tools: &[Tool], used: &[u8]) -> Vec<String> {
+    used.chunks(4)
+        .map(|four| {
+            let each: Vec<String> = four
+                .iter()
+                .map(|&n| {
+                    let extra = tools
+                        .iter()
+                        .find(|t| t.number == n)
+                        .map_or(0.0, |t| t.extra_stroke_mm);
+                    format!("T{n} {extra:.2}")
+                })
+                .collect();
+            format!("{}: {}", tr(lang, Text::ColStroke), each.join("  "))
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod stroke_line_tests {
+    use super::*;
+
+    #[test]
+    fn the_confirmation_says_the_stroke_of_every_tool() {
+        let tools = vec![Tool {
+            number: 1,
+            extra_stroke_mm: 0.5,
+            feed_mm_min: 1000,
+            spindle_rpm: 60000,
+        }];
+        assert_eq!(
+            stroke_lines(Lang::En, &tools, &[1, 2, 3, 4, 5]),
+            [
+                "Stroke (mm): T1 0.50  T2 0.00  T3 0.00  T4 0.00",
+                "Stroke (mm): T5 0.00",
+            ]
+        );
     }
 }
 

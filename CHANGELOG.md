@@ -4,6 +4,14 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Tools 01, 02 and 03 of the tool table that comes with the program drill right through:** their extra stroke was 0.0, so the tip only reached the underside of the board. It is now 0.5 mm, as for the other small drills. A table you already have is not touched: check its lines.
+
+### Added
+
+- **The confirmation of a real machine says the extra stroke of every tool** of the job before anything moves.
+
 ## [0.3.2] - Safe hand moves and tool places on the changer
 
 ### Fixed
