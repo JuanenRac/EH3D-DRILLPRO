@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.3.2] - Safe hand moves and tool places on the changer
+
 ### Fixed
 
 - **A test of the job limits compiles again (tests only):** the number of a tool place was compared with a number of another type.
