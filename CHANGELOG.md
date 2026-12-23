@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.3.3] - Safer default strokes and depths shown before moving (not tried on a machine)
+
 ### Fixed
 
 - **Tools 01, 02 and 03 of the tool table that comes with the program drill right through:** their extra stroke was 0.0, so the tip only reached the underside of the board. It is now 0.5 mm, as for the other small drills. A table you already have is not touched: check its lines.
