@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [0.3.4] - Built against the current shared libraries
 
+**No macOS binaries in this release:** GitHub does not assign macOS machines at present. They come back when it does.
+
 ### Fixed
 
 - **`drillpro` and `drillpro-console` answer `--help` and refuse what they do not know (fix).** `--help` and `-h` print the usage and end with 0; an unknown option, a second file, an option without its value or a value that cannot be used ends with 2 before anything is opened. Before, the programs opened their screens and took such an argument as the name of a file or ignored it.
