@@ -11,6 +11,7 @@ All notable changes to this project are documented here.
 
 ### Changed
 
+- **One word for one thing in the translations:** Spanish says "archivo" (it said "fichero" in places); Japanese says "スピンドル" for the spindle and "機械" for the machine; Chinese says "机器" for the machine. The term the suite already used most was taken; no native speaker reviewed it.
 - **One word for one thing, as the glossary of translations of the suite says:** the question about the old offset uses the word of "Delete" in Italian and French.
 - **The tests also run as the 32-bit Windows release is built** (CI job `release-32bit`): the release profile with the overflow checks on, for `i686-pc-windows-msvc`, so that an integer that overflows or a size that does not fit in 32 bits fails the build.
 

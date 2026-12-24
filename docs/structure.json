@@ -162,7 +162,7 @@
           "name": "drill_format.rs",
           "desc": {
             "en": "the format of a drill file that declares none",
-            "es": "el formato de un fichero de taladros sin formato",
+            "es": "el formato de un archivo de taladros sin formato",
             "de": "das Format einer Bohrdatei ohne Angabe",
             "fr": "le format d'un fichier de perçage sans format",
             "it": "il formato di un file di foratura senza formato",
@@ -175,7 +175,7 @@
           "name": "input_guard.rs",
           "desc": {
             "en": "the limits on the files the programs read",
-            "es": "los límites de los ficheros que se leen",
+            "es": "los límites de los archivos que se leen",
             "de": "die Grenzen für die gelesenen Dateien",
             "fr": "les limites des fichiers lus",
             "it": "i limiti dei file letti",
@@ -321,7 +321,7 @@
             "de": "die Maschinendatei und ihre Abstimmwerte",
             "fr": "le fichier de la machine et ses valeurs de réglage",
             "it": "il file della macchina e i suoi valori di taratura",
-            "ja": "マシンファイルとその調整値",
+            "ja": "機械ファイルとその調整値",
             "zh": "机器文件及其调校值",
             "pt": "o ficheiro da máquina e os seus valores de ajuste"
           }
@@ -406,7 +406,7 @@
         "de": "die Protokollnotizen, die klassischen Bildschirme, der Verbindungsleitfaden und die Maschinendatei mit allen Werten",
         "fr": "les notes de protocole, les écrans classiques, le guide de connexion et le fichier de la machine avec toutes ses valeurs",
         "it": "le note sul protocollo, le schermate classiche, la guida alla connessione e il file della macchina con tutti i valori",
-        "ja": "プロトコルノート、従来の画面、接続ガイド、全項目入りのマシンファイル",
+        "ja": "プロトコルノート、従来の画面、接続ガイド、全項目入りの機械ファイル",
         "zh": "协议说明、经典界面、连接指南和含全部取值的机器文件",
         "pt": "as notas do protocolo, os ecrãs clássicos, o guia de ligação e o ficheiro da máquina com todos os valores"
       },
@@ -497,7 +497,7 @@
             "de": "die Maschinendatei, die Verbindungen und jeder Wert",
             "fr": "le fichier de la machine, les connexions et chaque valeur",
             "it": "il file della macchina, le connessioni e ogni valore",
-            "ja": "マシンファイル、接続、すべての値",
+            "ja": "機械ファイル、接続、すべての値",
             "zh": "机器文件、连接方式和每个取值",
             "pt": "o ficheiro da máquina, as ligações e cada valor"
           }
@@ -510,7 +510,7 @@
             "de": "die Maschinendatei mit allen Werten",
             "fr": "le fichier de la machine avec toutes ses valeurs",
             "it": "il file della macchina con tutti i valori",
-            "ja": "全項目を載せたマシンファイル",
+            "ja": "全項目を載せた機械ファイル",
             "zh": "含全部取值的机器文件",
             "pt": "o ficheiro da máquina com todos os valores"
           }

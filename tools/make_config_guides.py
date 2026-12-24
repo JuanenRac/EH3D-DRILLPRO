@@ -45,7 +45,7 @@ SOUNDS (OPTIONAL)
   In machine.cfg: sound_finish and sound_tool_change. Each one is off (the default), default (a tone the program makes) or the full path of a WAV file
   of your own. The first plays when a job ends by itself; the second when the machine asks for a tool. If there is no player or no sound card the job goes on.
 """,
-    "spa": """GUÍA DE CONFIGURACIÓN - los ficheros explicados en palabras sencillas
+    "spa": """GUÍA DE CONFIGURACIÓN - los archivos explicados en palabras sencillas
 
 QUÉ HAY AQUÍ
   DRILLPRO.DCF         la máquina: tamaño de la mesa, velocidades, calibración. Cada línea explica qué es justo después del valor.
@@ -55,11 +55,11 @@ QUÉ HAY AQUÍ
 CÓMO USARLOS
   1. Deja el programa, DRILLPRO.DCF y DRILLPRO.DTD en la misma carpeta y arráncalo desde ahí.
   2. Tal como vienen no hay nada conectado: el programa funciona en el SIMULADOR, así que puedes probarlo todo sin ningún riesgo.
-  3. Haz una copia de cada fichero antes de cambiarlo. El programa también guarda una copia .BAK cuando graba.
+  3. Haz una copia de cada archivo antes de cambiarlo. El programa también guarda una copia .BAK cuando graba.
 
 LO PRIMERO QUE HAY QUE AJUSTAR PARA TU MÁQUINA
   - Clipping X e Y: el tamaño real de tu mesa (CCD 495 x 325 mm, CCD/2 325 x 270 mm). Nunca se taladra más allá.
-  - Unidad: la unidad de tus ficheros de taladros (1 = mil, la habitual). Una unidad equivocada coloca mal los agujeros.
+  - Unidad: la unidad de tus archivos de taladros (1 = mil, la habitual). Una unidad equivocada coloca mal los agujeros.
   - Correcciones X, Y, Z: taladra dos agujeros muy separados, mídelos y multiplica la corrección por lo deseado / lo medido.
   - Velocidades: si los motores pierden pasos o se atascan, baja la velocidad máxima de XY y vuelve a probar.
 
@@ -68,11 +68,11 @@ CONECTAR UNA MÁQUINA REAL
   Empieza con el ejemplo 01_one_hole.ncd. Ten la mano cerca del paro; los finales de carrera los vigila la central, no este programa.
 
 MÁQUINAS CON CAMBIADOR AUTOMÁTICO DE HERRAMIENTA (ATC)
-  Su fichero de configuración tiene la línea "Tool change 1=Auto, 0=Man." y las posiciones del rack a continuación; esas líneas no están en este fichero básico.
+  Su archivo de configuración tiene la línea "Tool change 1=Auto, 0=Man." y las posiciones del rack a continuación; esas líneas no están en este archivo básico.
   El soporte de ATC es nuevo y solo se ha comparado con una grabación, no se ha probado en una máquina real.
 
 SI ALGO SALE MAL
-  Vuelve a poner tu copia. No cambies las líneas marcadas RESERVED. La carpeta examples tiene ficheros desde un agujero hasta veinte mil.
+  Vuelve a poner tu copia. No cambies las líneas marcadas RESERVED. La carpeta examples tiene archivos desde un agujero hasta veinte mil.
 
 SONIDOS (OPCIONAL)
   En machine.cfg: sound_finish y sound_tool_change. Cada uno es off (lo normal), default (un tono que hace el programa) o la ruta completa de un archivo WAV
@@ -247,7 +247,7 @@ SONS (OPCIONAL)
 
 ここにあるもの
   DRILLPRO.DCF         機械の設定：テーブルの大きさ、速度、校正。各行の値のすぐ後ろに意味が書いてあります。
-  DRILLPRO.DTD         工具：ドリル1本につき1行（追加ストローク、送り、主軸回転数）。
+  DRILLPRO.DTD         工具：ドリル1本につき1行（追加ストローク、送り、スピンドル回転数）。
   machine.cfg.example  実機（シリアルポート、USBアダプター、EH3Dノード）への接続。machine.cfg としてコピーして使います。
 
 使い方
@@ -262,7 +262,7 @@ SONS (OPCIONAL)
   - 速度：モーターが脱調したり止まったりしたら、XY の最高速度を下げて再試行します。
 
 実機をつなぐ
-  machine.cfg.example を machine.cfg としてコピーし、connection = とポートを設定します。まず主軸をオフ、ヘッドが自由に動ける状態で試します。
+  machine.cfg.example を machine.cfg としてコピーし、connection = とポートを設定します。まずスピンドルをオフ、ヘッドが自由に動ける状態で試します。
   最初は例 01_one_hole.ncd から。停止にすぐ手が届くようにしてください。リミットスイッチは制御ユニットが監視し、このプログラムは監視しません。
 
 自動工具交換機（ATC）付きの機械
@@ -274,7 +274,7 @@ SONS (OPCIONAL)
 
 サウンド（任意）
   machine.cfg の sound_finish と sound_tool_change。どちらも off（既定）、default（プログラムが作る音）、または自分の WAV ファイルのフルパスを指定します。
-  前者は作業が自然に終わったとき、後者はマシンが工具を求めたときに鳴ります。プレーヤーやサウンドカードがなくても作業は続きます。
+  前者は作業が自然に終わったとき、後者は機械が工具を求めたときに鳴ります。プレーヤーやサウンドカードがなくても作業は続きます。
 """,
 }
 

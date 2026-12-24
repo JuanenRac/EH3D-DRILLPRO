@@ -142,7 +142,7 @@ pub fn status_text(lang: Lang, hold: Hold) -> Option<&'static str> {
             "PAUSE : tête levée, broche en marche",
             "PAUSA: cabeça em cima, fuso a rodar",
             "已暂停:机头抬起,主轴运转中",
-            "一時停止:ヘッド上、主軸回転中",
+            "一時停止:ヘッド上、スピンドル回転中",
         ],
         Hold::Paused {
             spindle_stopped: true,
@@ -154,7 +154,7 @@ pub fn status_text(lang: Lang, hold: Hold) -> Option<&'static str> {
             "PAUSE : tête levée, broche arrêtée",
             "PAUSA: cabeça em cima, fuso parado",
             "已暂停:机头抬起,主轴已停",
-            "一時停止:ヘッド上、主軸停止",
+            "一時停止:ヘッド上、スピンドル停止",
         ],
         Hold::SpindleRestarted => [
             "The spindle runs again. Go on?",
@@ -164,7 +164,7 @@ pub fn status_text(lang: Lang, hold: Hold) -> Option<&'static str> {
             "Broche relancée. Continuer ?",
             "O fuso voltou a rodar. Continuar?",
             "主轴已重新启动,继续?",
-            "主軸が再始動しました。続行?",
+            "スピンドルが再始動しました。続行?",
         ],
         Hold::Impossible => [
             "Server job: it keeps running",
