@@ -35,6 +35,15 @@ fn run(args: &[&str]) -> (Option<i32>, String, String) {
 
 #[test]
 fn a_plan_that_goes_well_ends_with_0() {
+    // the help of a command is asked for with --help or -h after it, and that is not a wrong use
+    for flag in ["--help", "-h"] {
+        let help = std::process::Command::new(env!("CARGO_BIN_EXE_drillpro-plan"))
+            .args(["project", flag])
+            .output()
+            .expect("the program runs");
+        assert_eq!(help.status.code(), Some(0), "project {flag}");
+        assert!(!help.stdout.is_empty(), "project {flag}");
+    }
     let file = job("exit_codes_good.ncd", "%\nT01\nX1000Y1000\nM30\n");
     let (code, _, err) = run(&[&file, "--check"]);
     assert_eq!(code, Some(0), "{err}");

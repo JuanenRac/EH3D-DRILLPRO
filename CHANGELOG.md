@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **`drillpro-plan --help` and `-h` print the usage and end with 0 (fix).** They were refused as an unknown option (exit code 2), although the convention of the suite says that `--help` ends with 0.
+
 ### Changed
 
 - **The tests also run as the 32-bit Windows release is built** (CI job `release-32bit`): the release profile with the overflow checks on, for `i686-pc-windows-msvc`, so that an integer that overflows or a size that does not fit in 32 bits fails the build.
