@@ -11,6 +11,7 @@ All notable changes to this project are documented here.
 
 ### Changed
 
+- **One word for one thing, as the glossary of translations of the suite says:** the question about the old offset uses the word of "Delete" in Italian and French.
 - **The tests also run as the 32-bit Windows release is built** (CI job `release-32bit`): the release profile with the overflow checks on, for `i686-pc-windows-msvc`, so that an integer that overflows or a size that does not fit in 32 bits fails the build.
 
 ## [0.3.3] - Safer default strokes and depths shown before moving (not tried on a machine)
