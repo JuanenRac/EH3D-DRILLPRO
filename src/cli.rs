@@ -91,6 +91,75 @@ pub struct Options {
     pub server_status: bool,
 }
 
+/// What the arguments ask for, before anything is done with them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Check {
+    /// Every argument is known: the program runs.
+    Run,
+    /// `--help` or `-h` is among them.
+    Help,
+    /// The command line is used wrongly, with the reason.
+    Wrong(String),
+}
+
+/// Looks at the arguments that [`parse_from`] reads and says whether one of them is unknown, lacks its value or has a value that cannot be used.
+pub fn check_args(args: &[String]) -> Check {
+    if args.iter().any(|a| a == "--help" || a == "-h") {
+        return Check::Help;
+    }
+    let mut args = args.iter();
+    let mut file = false;
+    while let Some(a) = args.next() {
+        match a.as_str() {
+            "--dump" | "--machines" | "--server-status" | "--modern" | "--classic" => {}
+            "--lang" | "--data" | "--drill-format" | "--connection" | "--machine" | "--keys"
+            | "--shot" | "--point" | "--wait" => {
+                let Some(v) = args.next().filter(|v| !v.starts_with("--")) else {
+                    return Check::Wrong(format!("{a} needs a value"));
+                };
+                let usable = match a.as_str() {
+                    "--lang" => Lang::from_code(v).is_some(),
+                    "--drill-format" => crate::drill_format::NumberFormat::from_setting(v).is_ok(),
+                    "--wait" => v.parse::<u32>().is_ok(),
+                    "--point" => {
+                        v.split(',')
+                            .take(2)
+                            .filter(|n| n.trim().parse::<usize>().is_ok())
+                            .count()
+                            == 2
+                    }
+                    _ => true,
+                };
+                if !usable {
+                    return Check::Wrong(format!("{a}: '{v}' cannot be used"));
+                }
+            }
+            other if other.len() > 1 && other.starts_with('-') => {
+                return Check::Wrong(format!("{other}: unknown option"));
+            }
+            other if file => return Check::Wrong(format!("{other}: only one file can be given")),
+            _ => file = true,
+        }
+    }
+    Check::Run
+}
+
+/// Answers `--help` with `usage` and ends with 0, and ends with 2 after saying what is wrong with the command line; otherwise returns.
+pub fn guard(usage: &str) {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    match check_args(&args) {
+        Check::Run => {}
+        Check::Help => {
+            println!("{usage}");
+            std::process::exit(0);
+        }
+        Check::Wrong(why) => {
+            eprintln!("error: {why}\n{usage}");
+            std::process::exit(2);
+        }
+    }
+}
+
 /// Reads the arguments. `settings` names the file that remembers the language; `data_file` is the configuration file
 /// that tells which folder holds the program's files when `--data` is not given.
 pub fn parse(settings: &str, data_file: &str) -> Options {

@@ -6,6 +6,7 @@ All notable changes to this project are documented here.
 
 ### Fixed
 
+- **`drillpro` and `drillpro-console` answer `--help` and refuse what they do not know (fix).** `--help` and `-h` print the usage and end with 0; an unknown option, a second file, an option without its value or a value that cannot be used ends with 2 before anything is opened. Before, the programs opened their screens and took such an argument as the name of a file or ignored it.
 - **`drillpro-plan --help` and `-h` print the usage and end with 0 (fix).** They were refused as an unknown option (exit code 2), although the convention of the suite says that `--help` ends with 0.
 
 ### Changed

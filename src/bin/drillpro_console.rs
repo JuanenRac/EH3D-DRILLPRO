@@ -14,9 +14,19 @@ use eh3d_drillpro::cli;
 use eh3d_drillpro::console;
 
 const SETTINGS: &str = "eh3d-drillpro.lang";
+const USAGE: &str = "\
+usage: drillpro-console [FILE.NCD] [options]
+\x20 --lang CODE          en, es, it, de, fr, pt, zh or ja
+\x20 --data DIR           the folder of the configuration and the tool table
+\x20 --connection FILE    another machine file
+\x20 --drill-format NAME  how the numbers of a drill file are written (kept in the data folder)
+\x20 --modern, --classic  the menu-driven interface, or the classic screens (the default)
+\x20 --dump               print the screen as text and leave
+\x20 -h, --help           this help";
 
 fn main() -> std::io::Result<()> {
     eh3d_drillpro::crash::install("drillpro-console", env!("CARGO_PKG_VERSION"));
+    cli::guard(USAGE);
     let o = cli::parse(SETTINGS, "DRILLPRO.DCF");
     if o.modern {
         let mut app = App::new(o.lang, &o.data);
