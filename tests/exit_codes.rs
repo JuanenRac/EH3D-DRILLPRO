@@ -138,3 +138,73 @@ fn the_former_codes_2_and_3_are_not_used_for_a_check_that_is_not_passed() {
     assert_ne!(code, Some(3));
     assert_ne!(code, Some(2));
 }
+
+#[cfg(feature = "console")]
+#[test]
+fn the_console_program_answers_help_with_0_and_a_wrong_use_with_2() {
+    let run = |args: &[&str]| {
+        let o = Command::new(env!("CARGO_BIN_EXE_drillpro-console"))
+            .args(args)
+            .output()
+            .expect("the program runs");
+        (
+            o.status.code(),
+            String::from_utf8_lossy(&o.stdout).into_owned(),
+            String::from_utf8_lossy(&o.stderr).into_owned(),
+        )
+    };
+    for flag in ["--help", "-h"] {
+        let (code, out, err) = run(&[flag]);
+        assert_eq!(code, Some(0), "{flag}: {err}");
+        assert!(out.starts_with("usage: drillpro-console "), "{out}");
+    }
+    for (args, word) in [
+        (vec!["--nothing-like-this"], "unknown option"),
+        (vec!["-x"], "unknown option"),
+        (vec!["--data"], "needs a value"),
+        (vec!["--lang", "xx"], "--lang"),
+        (vec!["A.NCD", "B.NCD"], "only one file"),
+    ] {
+        let (code, _, err) = run(&args);
+        assert_eq!(code, Some(2), "{args:?}: {err}");
+        assert!(
+            err.contains(word) && err.contains("usage:"),
+            "{args:?}: {err}"
+        );
+    }
+}
+
+#[cfg(feature = "gui")]
+#[test]
+fn the_gui_program_answers_help_with_0_and_a_wrong_use_with_2() {
+    let run = |args: &[&str]| {
+        let o = Command::new(env!("CARGO_BIN_EXE_drillpro"))
+            .args(args)
+            .output()
+            .expect("the program runs");
+        (
+            o.status.code(),
+            String::from_utf8_lossy(&o.stdout).into_owned(),
+            String::from_utf8_lossy(&o.stderr).into_owned(),
+        )
+    };
+    for flag in ["--help", "-h"] {
+        let (code, out, err) = run(&[flag]);
+        assert_eq!(code, Some(0), "{flag}: {err}");
+        assert!(out.starts_with("usage: drillpro "), "{out}");
+    }
+    for (args, word) in [
+        (vec!["--nothing-like-this"], "unknown option"),
+        (vec!["-x"], "unknown option"),
+        (vec!["--data"], "needs a value"),
+        (vec!["--lang", "xx"], "--lang"),
+        (vec!["A.NCD", "B.NCD"], "only one file"),
+    ] {
+        let (code, _, err) = run(&args);
+        assert_eq!(code, Some(2), "{args:?}: {err}");
+        assert!(
+            err.contains(word) && err.contains("usage:"),
+            "{args:?}: {err}"
+        );
+    }
+}

@@ -18,10 +18,25 @@ use eh3d_drillpro::cli;
 use eh3d_drillpro::gui;
 
 const SETTINGS: &str = "eh3d-drillpro.lang";
+const USAGE: &str = "\
+usage: drillpro [FILE.NCD] [options]
+\x20 --lang CODE          en, es, it, de, fr, pt, zh or ja
+\x20 --data DIR           the folder of the configuration and the tool table
+\x20 --connection FILE    another machine file
+\x20 --drill-format NAME  how the numbers of a drill file are written (kept in the data folder)
+\x20 --modern, --classic  the menu-driven interface, or the classic screens (the default)
+\x20 --dump               print the screen as text and leave
+\x20 --machine ID         the machine of the server the jobs are for
+\x20 --machines           list the machines and the stations of the server and leave
+\x20 --server-status      ask the server how it is and leave
+\x20 --keys, --shot, --point, --wait
+\x20                      play keys and save a picture of the window
+\x20 -h, --help           this help";
 
 fn main() -> eframe::Result {
     eh3d_drillpro::crash::install("drillpro", env!("CARGO_PKG_VERSION"));
     attach_console();
+    cli::guard(USAGE);
     let o = cli::parse(SETTINGS, "DRILLPRO.DCF");
     if o.machines {
         std::process::exit(cli::print_fleet(&o));
