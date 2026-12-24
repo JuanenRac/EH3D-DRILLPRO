@@ -90,3 +90,31 @@ jobs:
           if [ "${left}" -gt 0 ]; then
             echo "::warning title=Temporary folders left by the tests::${left} folders named eh3d* or p3dp_cli_* are still in the temporary folder"
           fi
+
+  release-32bit:
+    name: Release profile, overflow checks, Windows 32 bits
+    # what the 32-bit package is built with, tested: `usize` is 32 bits here and an integer that overflows is a panic
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      # the tests need neither the link-time optimisation nor one code unit: without them the job is much shorter
+      CARGO_PROFILE_RELEASE_CHECKED_LTO: "false"
+      CARGO_PROFILE_RELEASE_CHECKED_CODEGEN_UNITS: "16"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check out the sibling EH3D-COMMON (a path dependency)
+        shell: bash
+        run: |
+          # a clone or a fetch that fails on the network is tried again, three times
+          git() { local n=1; until command git "$@"; do [ "$n" -ge 3 ] && return 1; sleep $((n * 5)); n=$((n + 1)); done; }
+          git init -q ../EH3D-COMMON && git -C ../EH3D-COMMON fetch -q --depth 1 https://github.com/JuanenRac/EH3D-COMMON.git refs/tags/v0.4.4 && git -C ../EH3D-COMMON checkout -q FETCH_HEAD
+      - name: Rust toolchain
+        shell: bash
+        run: rustup toolchain install "$(sed -n 's/^channel = "\(.*\)"/\1/p' rust-toolchain.toml)" --profile minimal --target i686-pc-windows-msvc
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Tests of the 32-bit release profile
+        run: cargo test --no-fail-fast --profile release-checked --target i686-pc-windows-msvc --workspace --all-targets --features console
+      - name: Tests of the 32-bit release profile (2)
+        run: cargo test --no-fail-fast --profile release-checked --target i686-pc-windows-msvc --workspace --all-targets --features gui
