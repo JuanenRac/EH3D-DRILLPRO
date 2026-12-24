@@ -206,7 +206,7 @@ translations! { CText, ctr, ALL_CTEXTS;
     BMod => ["~M~od", "~M~od", "~M~od", "~Ä~nd.", "~M~od", "~M~od", "改(~M~)", "修正(~M~)"],
     QAttentionPlain => ["Attention", "Atención", "Attenz.", "Achtung", "Attention", "Atenção", "注意", "注意"],
     QInfo => ["Info:", "Info:", "Info:", "Info:", "Info:", "Info:", "提示", "情報"],
-    QOffsetDelete => ["Delete old|offset?", "¿Borrar desplaz.|anterior?", "Cancellare il|vecchio offset?", "Alten Versatz|löschen?", "Effacer l'ancien|décalage ?", "Apagar o deslc.|anterior?", "删除旧的|原点偏移？", "古いオフセットを|削除しますか？"],
+    QOffsetDelete => ["Delete old|offset?", "¿Borrar desplaz.|anterior?", "Eliminare il|vecchio offset?", "Alten Versatz|löschen?", "Suppr. l'ancien|décalage ?", "Apagar o deslc.|anterior?", "删除旧的|原点偏移？", "古いオフセットを|削除しますか？"],
     QTeachWrite => ["Write Teach-In|file?", "¿Escribir fichero|Teach-In?", "Scrivere il file|Teach-In?", "Teach-In-Datei|schreiben?", "Écrire le fichier|Teach-In ?", "Gravar ficheiro|Teach-In?", "写入示教文件？", "ティーチファイルを|書き込みますか？"],
     QInterrupted =>["INTERRUPTED", "INTERRUMPIDO", "INTERROTTO", "UNTERBROCHEN", "INTERROMPU", "INTERROMPIDO", "已中断", "中断されました"],
     QWhatNext => ["What next?", "¿Y ahora qué?", "Come proseguire?", "Wie weiter?", "Et ensuite ?", "E agora?", "下一步？", "どうしますか？"],
