@@ -183,6 +183,10 @@ fn project(
 }
 
 fn run(mut args: Vec<String>) -> Result<u8, Fail> {
+    if args.iter().any(|a| a == "--help" || a == "-h") {
+        println!("{USAGE}");
+        return Ok(0);
+    }
     let lang = match take_value(&mut args, "--lang").map_err(Fail::Usage)? {
         Some(c) => Lang::from_code(&c)
             .ok_or_else(|| Fail::Usage(format!("--lang '{c}' is not a language of the program")))?,
