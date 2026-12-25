@@ -47,7 +47,7 @@ jobs:
         run: |
           # a clone or a fetch that fails on the network is tried again, three times
           git() { local n=1; until command git "$@"; do [ "$n" -ge 3 ] && return 1; sleep $((n * 5)); n=$((n + 1)); done; }
-          git init -q ../EH3D-COMMON && git -C ../EH3D-COMMON fetch -q --depth 1 https://github.com/JuanenRac/EH3D-COMMON.git refs/tags/v0.4.4 && git -C ../EH3D-COMMON checkout -q FETCH_HEAD
+          git init -q ../EH3D-COMMON && git -C ../EH3D-COMMON fetch -q --depth 1 https://github.com/JuanenRac/EH3D-COMMON.git refs/tags/v0.5.3 && git -C ../EH3D-COMMON checkout -q FETCH_HEAD
       - name: Rust toolchain
         shell: bash
         run: rustup toolchain install "$(sed -n 's/^channel = "\(.*\)"/\1/p' rust-toolchain.toml)" --profile minimal --component rustfmt,clippy
@@ -109,7 +109,7 @@ jobs:
         run: |
           # a clone or a fetch that fails on the network is tried again, three times
           git() { local n=1; until command git "$@"; do [ "$n" -ge 3 ] && return 1; sleep $((n * 5)); n=$((n + 1)); done; }
-          git init -q ../EH3D-COMMON && git -C ../EH3D-COMMON fetch -q --depth 1 https://github.com/JuanenRac/EH3D-COMMON.git refs/tags/v0.4.4 && git -C ../EH3D-COMMON checkout -q FETCH_HEAD
+          git init -q ../EH3D-COMMON && git -C ../EH3D-COMMON fetch -q --depth 1 https://github.com/JuanenRac/EH3D-COMMON.git refs/tags/v0.5.3 && git -C ../EH3D-COMMON checkout -q FETCH_HEAD
       - name: Rust toolchain
         shell: bash
         run: rustup toolchain install "$(sed -n 's/^channel = "\(.*\)"/\1/p' rust-toolchain.toml)" --profile minimal --target i686-pc-windows-msvc

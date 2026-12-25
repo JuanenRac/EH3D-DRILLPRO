@@ -4,6 +4,18 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+**No macOS binaries in this release:** GitHub does not assign macOS machines at present. They come back when it does.
+
+- The third-party notices list every dependency of this version again.
+
+### Security
+
+- **The checks and the reading of an `.eh3d` file always apply to the same content:** this version is built against EH3D-COMMON 0.5.3. Open `.eh3d` files with this version or a newer one.
+
+### Changed
+
+- **The shared file readers of EH3D-COMMON 0.5.3 are stricter:** drill files are read where they say (incremental coordinates, moves with the tool down and a diameter with a decimal comma were read wrongly), and what cannot be followed is refused or named. Checked with synthetic files, not on a machine.
+
 ## [0.3.4] - Built against the current shared libraries
 
 **No macOS binaries in this release:** GitHub does not assign macOS machines at present. They come back when it does.

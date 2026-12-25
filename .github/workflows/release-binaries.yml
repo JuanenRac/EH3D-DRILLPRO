@@ -101,7 +101,7 @@ jobs:
         run: |
           # a clone or a fetch that fails on the network is tried again, three times
           git() { local n=1; until command git "$@"; do [ "$n" -ge 3 ] && return 1; sleep $((n * 5)); n=$((n + 1)); done; }
-          git init -q ../EH3D-COMMON && git -C ../EH3D-COMMON fetch -q --depth 1 https://github.com/JuanenRac/EH3D-COMMON.git refs/tags/v0.4.4 && git -C ../EH3D-COMMON checkout -q FETCH_HEAD
+          git init -q ../EH3D-COMMON && git -C ../EH3D-COMMON fetch -q --depth 1 https://github.com/JuanenRac/EH3D-COMMON.git refs/tags/v0.5.3 && git -C ../EH3D-COMMON checkout -q FETCH_HEAD
       - name: Linux libraries of the window
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev
