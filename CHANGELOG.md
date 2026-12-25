@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.3.5] - Security fix in the reading of .eh3d files
+
 **No macOS binaries in this release:** GitHub does not assign macOS machines at present. They come back when it does.
 
 - The third-party notices list every dependency of this version again.
