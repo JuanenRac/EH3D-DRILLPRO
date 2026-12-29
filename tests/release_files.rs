@@ -132,7 +132,7 @@ fn the_configuration_guide_exists_in_the_eight_languages() {
     }
 }
 
-/// The number of tests that the eight READMEs state is the number of tests written in `src/`, `tests/`, `crates/`. One of the two tests of the programs is compiled in each build, so they count once.
+/// The number of tests that the eight READMEs state is the number of tests written in `src/`, `tests/`, `protocol/`. One of the two tests of the programs is compiled in each build, so they count once.
 #[test]
 fn the_documents_state_the_number_of_tests_that_exist() {
     fn count(dir: &std::path::Path, marker: &str, total: &mut usize) {
@@ -146,10 +146,11 @@ fn the_documents_state_the_number_of_tests_that_exist() {
                 }
             } else if path.extension().is_some_and(|e| e == "rs") {
                 let text = std::fs::read_to_string(&path).unwrap();
-                *total += text.lines().filter(|l| l.trim() == marker).count();
-                *total -= text
-                    .lines()
-                    .filter(|l| l.trim() == "#[cfg(feature = \"console\")]")
+                let code: Vec<&str> = text.lines().map(str::trim).collect();
+                *total += code.iter().filter(|l| **l == marker).count();
+                *total -= code
+                    .windows(2)
+                    .filter(|w| w[0] == "#[cfg(feature = \"console\")]" && w[1] == marker)
                     .count();
             }
         }
@@ -158,7 +159,7 @@ fn the_documents_state_the_number_of_tests_that_exist() {
     let marker = format!("#[{}]", "test");
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
     let mut total = 0;
-    for dir in ["src", "tests", "crates"] {
+    for dir in ["src", "tests", "protocol"] {
         count(&root.join(dir), &marker, &mut total);
     }
     let read = |name: &str| {
