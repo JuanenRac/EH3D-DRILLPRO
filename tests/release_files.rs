@@ -131,3 +131,57 @@ fn the_configuration_guide_exists_in_the_eight_languages() {
         }
     }
 }
+
+/// The number of tests that the eight READMEs state is the number of tests written in `src/`, `tests/`, `crates/`. One of the two tests of the programs is compiled in each build, so they count once.
+#[test]
+fn the_documents_state_the_number_of_tests_that_exist() {
+    fn count(dir: &std::path::Path, marker: &str, total: &mut usize) {
+        let Ok(entries) = std::fs::read_dir(dir) else {
+            return;
+        };
+        for path in entries.flatten().map(|e| e.path()) {
+            if path.is_dir() {
+                if path.file_name().is_some_and(|n| n != "target") {
+                    count(&path, marker, total);
+                }
+            } else if path.extension().is_some_and(|e| e == "rs") {
+                let text = std::fs::read_to_string(&path).unwrap();
+                *total += text.lines().filter(|l| l.trim() == marker).count();
+                *total -= text
+                    .lines()
+                    .filter(|l| l.trim() == "#[cfg(feature = \"console\")]")
+                    .count();
+            }
+        }
+    }
+    // the marker is built here so that this line is not counted
+    let marker = format!("#[{}]", "test");
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut total = 0;
+    for dir in ["src", "tests", "crates"] {
+        count(&root.join(dir), &marker, &mut total);
+    }
+    let read = |name: &str| {
+        std::fs::read_to_string(root.join(name)).unwrap_or_else(|e| panic!("{name}: {e}"))
+    };
+    for name in [
+        "README.md",
+        "README_spa.md",
+        "README_deu.md",
+        "README_fra.md",
+        "README_ita.md",
+        "README_jpn.md",
+        "README_zho.md",
+        "README_por.md",
+    ] {
+        let text = read(name);
+        assert!(
+            text.contains(&format!("| {total} |")),
+            "{name} does not say {total} tests in At a glance"
+        );
+        assert!(
+            text.matches(&total.to_string()).count() >= 3,
+            "{name} does not say {total} tests in each of its places"
+        );
+    }
+}

@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- The number of tests in the eight READMEs was behind the code; a test now counts them and fails when a document is left behind.
+
 ## [0.3.5] - Security fix in the reading of .eh3d files
 
 **No macOS binaries in this release:** GitHub does not assign macOS machines at present. They come back when it does.
