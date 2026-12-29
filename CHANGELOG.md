@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Changed
+
+- **The shared library is pinned again:** the workflows build against EH3D-COMMON v0.5.5, and the check of the third-party notices uses the tool of the same version.
+
 ### Fixed
 
 - The number of tests in the eight READMEs was behind the code; a test now counts them and fails when a document is left behind.
