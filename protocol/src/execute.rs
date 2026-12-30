@@ -8,7 +8,8 @@
 //!
 //! A cancel, an error or a refused dialog stops the machine at once ([`Machine::emergency_stop`]: the queue far from here is
 //! emptied and the stepper drivers are switched off). Long moves, the searches towards the switches included, are cut into
-//! pieces so a cancel is noticed within a fraction of a second, not at the end of the move.
+//! pieces; a move that goes out byte by byte (the Z axis, on any connection) and the waits of the spindle also ask every tenth of a
+//! second or less. A piece already handed over as one stream, and the braking of the spindle, run to their end.
 
 use crate::job::{Item, Pause};
 use crate::safety::{Machine, MachineError};
@@ -78,28 +79,14 @@ pub fn run_items_resting<T: Transport>(
         }
         hooks.progress(i, items.len());
         let result = match item {
-            Item::Steps(steps) => {
-                let mut r = Ok(());
-                let pieces = steps.chunks(m.tuning().cancel_piece_steps as usize).count();
-                for (k, piece) in steps
-                    .chunks(m.tuning().cancel_piece_steps as usize)
-                    .enumerate()
-                {
-                    if hooks.cancelled() {
-                        m.emergency_stop();
-                        return Ok(Outcome::Cancelled);
-                    }
-                    r = if k + 1 < pieces {
-                        m.run_ahead(piece)
-                    } else {
-                        m.run(piece)
-                    };
-                    if r.is_err() {
-                        break;
-                    }
+            Item::Steps(steps) => match run_in_pieces(m, steps, hooks) {
+                Ok(true) => Ok(()),
+                Ok(false) => {
+                    m.emergency_stop();
+                    return Ok(Outcome::Cancelled);
                 }
-                r
-            }
+                Err(e) => Err(e),
+            },
             // A search towards the switches goes out as one continuous stream and stops being sent the moment the home line rises
             // (see `Machine::run_until_home`). The line is "all three axes on their switches", so it only rises for the last axis to
             // arrive. A search that never sees it is an error (`Search`) or just the end of a blind run (`Seek`).
@@ -217,7 +204,14 @@ pub fn run_items_resting<T: Transport>(
                     }
                 }
             }
-            Item::Latch(ops) => m.run_ops(ops),
+            Item::Latch(ops) => match m.run_ops_unless(ops, &mut || hooks.cancelled()) {
+                Ok(true) => Ok(()),
+                Ok(false) => {
+                    m.emergency_stop();
+                    return Ok(Outcome::Cancelled);
+                }
+                Err(e) => Err(e),
+            },
             Item::Spindle { rpm, wait_ms } => {
                 // the speed first, then the wait for the spindle to get there (or to stop), in pieces so a cancel is noticed
                 let started = m.set_spindle(*rpm, false);
@@ -430,10 +424,14 @@ fn run_in_pieces<T: Transport>(
         if hooks.cancelled() {
             return Ok(false);
         }
-        if k + 1 < pieces {
-            m.run_ahead(piece)?;
+        let stop = &mut || hooks.cancelled();
+        let whole = if k + 1 < pieces {
+            m.run_ahead_unless(piece, stop)?
         } else {
-            m.run(piece)?;
+            m.run_unless(piece, stop)?
+        };
+        if !whole {
+            return Ok(false);
         }
     }
     Ok(true)
@@ -464,14 +462,21 @@ fn search_in_pieces<T: Transport>(
         if hooks.cancelled() {
             return Ok(Homing::Cancelled);
         }
+        let stop = &mut || hooks.cancelled();
         if watch {
-            if m.run_until_home(piece)? {
-                return Ok(Homing::Reached);
+            match m.run_until_home_unless(piece, stop)? {
+                Some(true) => return Ok(Homing::Reached),
+                Some(false) => {}
+                None => return Ok(Homing::Cancelled),
             }
         } else if k + 1 < pieces {
-            m.run_ahead(piece)?;
+            if !m.run_ahead_unless(piece, stop)? {
+                return Ok(Homing::Cancelled);
+            }
         } else {
-            return Ok(found(m.run_until_home(piece)?));
+            return Ok(m
+                .run_until_home_unless(piece, stop)?
+                .map_or(Homing::Cancelled, found));
         }
     }
     Ok(Homing::NotReached)

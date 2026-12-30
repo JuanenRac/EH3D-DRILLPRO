@@ -11,10 +11,12 @@
 
 use std::io;
 
-use crate::latches::{run_ops, Latches, Op, Sequence, A_LEVEL_MASK, A_SPINDLE_RUN};
+use crate::latches::{
+    run_ops, Latches, Op, Sequence, A_LEVEL_MASK, A_SPINDLE_RUN, B_SPINDLE_BRAKE,
+};
 use crate::{
-    connect, run_paced_until_home, run_paced_with, run_steps, ConnectError, ModemStatus, Pacing,
-    Step, Transport,
+    connect, run_paced_until_home, run_paced_with, ConnectError, ModemStatus, Pacing, Step,
+    Transport,
 };
 
 /// What the operator has verified on the real machine.
@@ -89,6 +91,31 @@ pub struct RunOutcome {
     pub sent: usize,
     pub limit_hit: bool,
     pub fault: bool,
+}
+
+/// The most planned motion, in microseconds, between two looks at the stop of a move that goes out byte by byte.
+const STOP_SLICE_US: f64 = 100_000.0;
+
+/// [`crate::run_steps`] that asks `stop` every [`STOP_SLICE_US`] of planned motion; the bytes and the pauses are the same. `since` is
+/// the motion sent since it was last asked, carried from one call to the next. `Ok(false)` means stopped.
+fn steps_unless<T: Transport>(
+    t: &mut T,
+    steps: &[Step],
+    since: &mut f64,
+    stop: &mut dyn FnMut() -> bool,
+) -> io::Result<bool> {
+    for s in steps {
+        if *since >= STOP_SLICE_US {
+            if stop() {
+                return Ok(false);
+            }
+            *since = 0.0;
+        }
+        t.write_byte(s.byte)?;
+        t.sleep_us(s.delay_us as u64);
+        *since += s.delay_us;
+    }
+    Ok(true)
 }
 
 pub struct Machine<T: Transport> {
@@ -283,14 +310,18 @@ impl<T: Transport> Machine<T> {
 
     /// Sends planned steps. Refused unless armed.
     pub fn run(&mut self, steps: &[Step]) -> Result<(), MachineError> {
-        if !self.armed {
-            return Err(MachineError::NotArmed);
-        }
-        match self.pacing_for(steps) {
-            Pacing::Bytes => Ok(run_steps(&mut self.transport, steps)?),
-            Pacing::Stream => Ok(run_paced_with(&mut self.transport, steps, 0.0, false)?),
-            Pacing::StreamKeepDir => Ok(run_paced_with(&mut self.transport, steps, 0.0, true)?),
-        }
+        self.run_unless(steps, &mut || false).map(drop)
+    }
+
+    /// [`Machine::run`] that gives up when `stop` says so: on a move that goes out byte by byte it is asked every tenth of a second of
+    /// motion, so a plunge does not run to its end. A move that goes out as one stream is sent whole. `Ok(false)` means stopped: the
+    /// caller stops the machine.
+    pub fn run_unless(
+        &mut self,
+        steps: &[Step],
+        stop: &mut dyn FnMut() -> bool,
+    ) -> Result<bool, MachineError> {
+        self.send_unless(steps, 0.0, stop)
     }
 
     /// Sends planned steps paced by the serial line itself (see [`crate::paced_stream`]). Refused
@@ -311,13 +342,34 @@ impl<T: Transport> Machine<T> {
     /// [`crate::run_paced_ahead`]), so a caller that reads the inputs between pieces keeps the move continuous. The last piece of a
     /// move should be sent with [`Machine::run`], which waits for the end.
     pub fn run_ahead(&mut self, steps: &[Step]) -> Result<(), MachineError> {
+        self.run_ahead_unless(steps, &mut || false).map(drop)
+    }
+
+    /// [`Machine::run_ahead`] that gives up as [`Machine::run_unless`] does.
+    pub fn run_ahead_unless(
+        &mut self,
+        steps: &[Step],
+        stop: &mut dyn FnMut() -> bool,
+    ) -> Result<bool, MachineError> {
+        self.send_unless(steps, 0.5, stop)
+    }
+
+    fn send_unless(
+        &mut self,
+        steps: &[Step],
+        ahead: f64,
+        stop: &mut dyn FnMut() -> bool,
+    ) -> Result<bool, MachineError> {
         if !self.armed {
             return Err(MachineError::NotArmed);
         }
         match self.pacing_for(steps) {
-            Pacing::Bytes => Ok(run_steps(&mut self.transport, steps)?),
-            Pacing::Stream => Ok(run_paced_with(&mut self.transport, steps, 0.5, false)?),
-            Pacing::StreamKeepDir => Ok(run_paced_with(&mut self.transport, steps, 0.5, true)?),
+            Pacing::Bytes => Ok(steps_unless(&mut self.transport, steps, &mut 0.0, stop)?),
+            pacing => {
+                let keep = pacing == Pacing::StreamKeepDir;
+                run_paced_with(&mut self.transport, steps, ahead, keep)?;
+                Ok(true)
+            }
         }
     }
 
@@ -325,6 +377,16 @@ impl<T: Transport> Machine<T> {
     /// seen within a chunk of the stream (`home_watch_chunk_bytes`) on a paced connection. Returns whether it rose. Refused unless
     /// armed. On a connection that sends one byte at a time the line is read between pieces of `home_check_piece_steps` steps instead.
     pub fn run_until_home(&mut self, steps: &[Step]) -> Result<bool, MachineError> {
+        // the stop never says yes here, so there is always an answer
+        Ok(self.run_until_home_unless(steps, &mut || false)? == Some(true))
+    }
+
+    /// [`Machine::run_until_home`] that gives up as [`Machine::run_unless`] does: `Ok(None)` means stopped.
+    pub fn run_until_home_unless(
+        &mut self,
+        steps: &[Step],
+        stop: &mut dyn FnMut() -> bool,
+    ) -> Result<Option<bool>, MachineError> {
         if !self.armed {
             return Err(MachineError::NotArmed);
         }
@@ -333,13 +395,16 @@ impl<T: Transport> Machine<T> {
         match pacing {
             Pacing::Bytes => {
                 let piece = self.tuning.home_check_piece_steps.max(1) as usize;
+                let mut since = 0.0;
                 for part in steps.chunks(piece) {
                     if self.read_inputs()?.limit {
-                        return Ok(true);
+                        return Ok(Some(true));
                     }
-                    run_steps(&mut self.transport, part)?;
+                    if !steps_unless(&mut self.transport, part, &mut since, stop)? {
+                        return Ok(None);
+                    }
                 }
-                Ok(self.read_inputs()?.limit)
+                Ok(Some(self.read_inputs()?.limit))
             }
             // `home_watch_chunk_bytes = 0`: the search goes out as one unbroken stream and the line is read once, at the end. Every
             // reading in the middle is a gap of a few milliseconds in the stream, which makes the motor lose steps.
@@ -350,29 +415,56 @@ impl<T: Transport> Machine<T> {
                     0.0,
                     pacing == Pacing::StreamKeepDir,
                 )?;
-                Ok(self.read_inputs()?.limit)
+                Ok(Some(self.read_inputs()?.limit))
             }
-            Pacing::Stream => Ok(run_paced_until_home(
+            Pacing::Stream => Ok(Some(run_paced_until_home(
                 &mut self.transport,
                 steps,
                 false,
                 chunk,
-            )?),
-            Pacing::StreamKeepDir => Ok(run_paced_until_home(
+            )?)),
+            Pacing::StreamKeepDir => Ok(Some(run_paced_until_home(
                 &mut self.transport,
                 steps,
                 true,
                 chunk,
-            )?),
+            )?)),
         }
     }
 
     /// Sends a timed sequence of latch writes (spindle, drivers ...). Refused unless armed.
     pub fn run_ops(&mut self, ops: &[Op]) -> Result<(), MachineError> {
+        self.run_ops_unless(ops, &mut || false).map(drop)
+    }
+
+    /// [`Machine::run_ops`] whose waits give up when `stop` says so (asked every 50 ms), except while the spindle is braking: that wait
+    /// and the release of the brake always run whole. `Ok(false)` means stopped: the caller stops the machine.
+    pub fn run_ops_unless(
+        &mut self,
+        ops: &[Op],
+        stop: &mut dyn FnMut() -> bool,
+    ) -> Result<bool, MachineError> {
         if !self.armed {
             return Err(MachineError::NotArmed);
         }
+        let mut braking = false;
         for op in ops {
+            match *op {
+                Op::Send(b) if b & 0xC0 == 0xC0 => braking = b & B_SPINDLE_BRAKE != 0,
+                Op::WaitUs(us) if !braking => {
+                    let mut left = us;
+                    while left > 0 {
+                        if stop() {
+                            return Ok(false);
+                        }
+                        let piece = left.min(50_000);
+                        self.transport.wait_us(piece);
+                        left -= piece;
+                    }
+                    continue;
+                }
+                _ => {}
+            }
             // a byte with bit 7 set and bit 6 clear writes the first latch
             let latch_a = match *op {
                 Op::Send(b) if b & 0xC0 == 0x80 => Some(b),
@@ -387,7 +479,7 @@ impl<T: Transport> Machine<T> {
                 self.latch_a = b;
             }
         }
-        Ok(())
+        Ok(true)
     }
 
     /// Sets the spindle of the node (see [`Transport::set_spindle`]). Refused unless armed.

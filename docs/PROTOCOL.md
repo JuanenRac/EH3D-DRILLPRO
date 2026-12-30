@@ -119,7 +119,7 @@ The files the program opens are held to wide limits before the reader sees them 
 
 ## Safety in this project
 
-The `protocol` crate has a safety gate: a `Machine` refuses to move anything until it has been armed. A real connection in the machine file is the operator's statement that the machine is ready. `Esc` cancels a job within a fraction of a second and switches the stepper drivers off, also after an error or when the link drops. The limit switches are watched by the control unit itself; this software has no emergency stop of its own.
+The `protocol` crate has a safety gate: a `Machine` refuses to move anything until it has been armed. A real connection in the machine file is the operator's statement that the machine is ready. A cancel stops the job and switches the stepper drivers off, also after an error or when the link drops. A move that goes out byte by byte (Z, on any connection) and the waits for the spindle to start look for it every tenth of a second or less; an X/Y move sent as one stream ends the piece already handed over first (`cancel_piece_steps`, about a second); the braking of the spindle always runs whole. The limit switches are watched by the control unit itself; this software has no emergency stop of its own.
 
 ## What is still open
 

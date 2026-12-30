@@ -79,7 +79,7 @@ configuration folder (`%APPDATA%\EH3D`, `~/.config/eh3d`).
   (or the letter of Abort) stops the job. The words of the Tool Change window are the original's; its layout is ours, as it
   could not be captured from the original.
 * `Esc` while the job runs opens INTERRUPTED / What next?: Cont. (`Enter`, `C`) goes on, Abort (`Esc`, `A`) stops the job. The job
-  waits while the window is open. During the homing `Esc` stops at once.
+  waits while the window is open. During the homing `Esc` stops without that window.
 * **AutoChg** (Parameter window, only on the models with a tool changer): the box (`U`, or a click) says whether the tools are changed by
   the machine. The language field of ours moves one row down there.
 * **Offset** (the button): "Delete old offset?" (Yes: start at home; No: start at the offset of the form), then the Offset Teach
