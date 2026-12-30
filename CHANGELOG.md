@@ -11,6 +11,8 @@ All notable changes to this project are documented here.
 ### Fixed
 
 - The number of tests in the eight READMEs was behind the code; a test now counts them and fails when a document is left behind.
+- **A stop is obeyed in the middle of a drill plunge and of the start of the spindle:** the cancel was only looked at between pieces of 1500 steps, more than a whole plunge, and not during the waits of the start of the spindle (up to three seconds). A move that goes out byte by byte now looks at it every tenth of a second of motion, and the waits of the spindle every 50 ms. The bytes and their timing are the same, and the braking of the spindle is not cut short. An X/Y move sent as one stream still ends the piece already handed over. Checked on the simulator, not on a machine.
+- **With the menu screens (`--modern`) a job on a machine could be left without a stop in sight:** `Alt` and the menu bar changed screen while the machine drilled, and Start could open a second job. While a job on a machine has not ended the menu is not available, `Esc` stops it from its screen, and no other job is started.
 
 ## [0.3.5] - Security fix in the reading of .eh3d files
 

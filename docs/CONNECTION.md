@@ -40,7 +40,7 @@ Any other path can be given with `--connection FILE`. A missing default file mea
 
 The link to the server is plain HTTP: the token of the program travels in the clear, and whoever can read the network can use it to start and confirm jobs. Use it on a network that can be trusted (the workshop's own, behind its router) or through a tunnel (SSH, a VPN). The program refuses to send a path, an address or a token that has a space, a control character or a line break, and writes the names of the machine and of the jobs into the path as safe segments.
 
-With `server` the tuning values below belong to the machine on the server (they are set there, in the machine's `cfg`), not to this file. With any value but `demo` the main screen says, in red, which connection it is and that **Start moves the machine**. Keep the tool out, keep a hand on the machine's power switch and be ready to press `Esc`: it stops the job at once and switches the stepper drivers off.
+With `server` the tuning values below belong to the machine on the server (they are set there, in the machine's `cfg`), not to this file. With any value but `demo` the main screen says, in red, which connection it is and that **Start moves the machine**. Keep the tool out, keep a hand on the machine's power switch and be ready to press `Esc`: it stops the job and switches the stepper drivers off (on the classic screens, while it drills, the first `Esc` pauses at the end of the hole and the second one stops).
 
 ## How the machine reports its limit switches
 
@@ -87,7 +87,7 @@ Speeds are in steps per second: the control unit takes one byte per step, and th
 | `level_max_lift_mm` | 2 | the most the correction of a height map may lift or lower Z at any point of a route or at any hole, in mm (0.1 to 20); a map that asks for more is refused |
 | `z_pacing` | bytes | `bytes`: moves of Z alone go one byte at a time even on a `usb` or `node` connection; `stream`: as a stream too |
 | `stream_filler` | dir | the filler between two steps of a stream keeps the direction bits (`dir`) or is zero (`zero`) |
-| `cancel_piece_steps` | 1500 | steps sent at a time before the cancel key is looked at again |
+| `cancel_piece_steps` | 1500 | steps handed over at a time; the cancel key is looked at between them, and also every tenth of a second of a move that goes out byte by byte (Z) |
 | `home_check_piece_steps` | 100 | steps between two readings of the home line on `rs232` |
 | `home_watch_chunk_bytes` | 0 | on `usb` and `node`: 0 sends the last search as one unbroken stream and reads the home line once, at the end (every reading in the middle is a gap in the stream that made the Y motor lose steps on the CH340); a value of 50 to 4000 reads the line every that many bytes instead |
 | `home_watch_seek` | off | also watch the home line during the first long searches (it costs small gaps in the stream) |
