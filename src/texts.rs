@@ -132,6 +132,11 @@ translations! { Text, tr, ALL_TEXTS;
     FailNoConfig => ["no configuration file", "no hay archivo de configuración", "nessun file di configurazione", "keine Konfigurationsdatei", "aucun fichier de configuration", "não há ficheiro de configuração", "没有配置文件", "設定ファイルがありません"],
     FailBadConfig => ["the configuration file is not in the expected layout", "el archivo de configuración no tiene el formato esperado", "il file di configurazione non ha il formato previsto", "die Konfigurationsdatei hat nicht den erwarteten Aufbau", "le fichier de configuration n'a pas la disposition attendue", "o ficheiro de configuração não tem o formato esperado", "配置文件的格式不符合要求", "設定ファイルの形式が想定と異なります"],
     FailNoArchiveFile => ["no file of this kind in the archive", "no hay ningún archivo de este tipo en el comprimido", "nessun file di questo tipo nell'archivio", "keine Datei dieser Art im Archiv", "aucun fichier de ce type dans l'archive", "não há nenhum ficheiro deste tipo no arquivo comprimido", "压缩包中没有此类文件", "アーカイブにこの種類のファイルがありません"],
+    StillLoaded => ["Not read. Still loaded: {}. Start again runs it.", "No leído. Sigue cargado: {}. Iniciar otra vez lo ejecuta.", "Non letto. Resta caricato: {}. Avvia di nuovo lo esegue.", "Nicht gelesen. Noch geladen: {}. Erneut Start führt es aus.", "Non lu. Toujours chargé : {}. Démarrer à nouveau l'exécute.", "Não lido. Continua carregado: {}. Iniciar de novo executa-o.", "未读取。仍加载着：{}。再次开始将执行它。", "読めません。読込済みは {}。もう一度開始すると実行します。"],
+    SpindleSpeeds => ["Spindle speed not available, runs at:", "Velocidad de husillo no disponible, gira a:", "Velocità mandrino non disponibile, gira a:", "Drehzahl nicht verfügbar, läuft mit:", "Vitesse de broche indisponible, tourne à :", "Velocidade do fuso indisponível, roda a:", "主轴转速无法提供，实际为：", "指定の回転数は出せません。実際の回転数："],
+    FailSetupDiffers => ["Offset, base or board differ from the server's machine (here / server)", "Desfase, base o placa distintos de la máquina del servidor (aquí / servidor)", "Offset, base o piastra diversi dalla macchina del server (qui / server)", "Versatz, Unterlage oder Platte weichen von der Servermaschine ab (hier / Server)", "Décalage, fond ou plaque différents de la machine du serveur (ici / serveur)", "Desfase, base ou placa diferentes da máquina do servidor (aqui / servidor)", "偏移、垫板或板厚与服务器上的机器不一致（本机 / 服务器）", "オフセット・下板・基板がサーバーの機械と違います（こちら / サーバー）"],
+    FailSetupUnknown => ["The server did not give the configuration of its machine", "El servidor no dio la configuración de su máquina", "Il server non ha dato la configurazione della sua macchina", "Der Server hat die Konfiguration seiner Maschine nicht geliefert", "Le serveur n'a pas donné la configuration de sa machine", "O servidor não deu a configuração da sua máquina", "服务器没有给出其机器的配置", "サーバーから機械の設定を取得できません"],
+    FailFault => ["the machine reported a fault during the job", "la máquina señaló un error durante el trabajo", "la macchina ha segnalato un errore durante il lavoro", "die Maschine hat während des Auftrags einen Fehler gemeldet", "la machine a signalé un défaut pendant le travail", "a máquina assinalou um erro durante o trabalho", "作业过程中机器报告了故障", "ジョブ中に機械がエラーを通知しました"],
     SmallTerminal => ["The terminal needs 80 columns by 25 rows (it has {}x{}).", "El terminal necesita 80 columnas por 25 filas (tiene {}x{}).", "Il terminale richiede 80 colonne per 25 righe (ne ha {}x{}).", "Das Terminal braucht 80 Spalten und 25 Zeilen (es hat {}x{}).", "Le terminal a besoin de 80 colonnes sur 25 lignes (il a {}x{}).", "O terminal precisa de 80 colunas por 25 linhas (tem {}x{}).", "终端需要 80 列 25 行（当前为 {}x{}）。", "端末は 80 桁 25 行が必要です（現在 {}x{}）。"],
 }
 
@@ -148,7 +153,8 @@ const FAILED_STEPS: [Text; 8] = [
 ];
 
 /// The failures the program words itself that are a whole sentence.
-const FAILED_WHOLE: [Text; 8] = [
+const FAILED_WHOLE: [Text; 9] = [
+    Text::FailFault,
     Text::FailInternal,
     Text::FailServerJob,
     Text::FailNoServerSet,
@@ -180,6 +186,12 @@ pub fn failure_text(lang: Lang, why: &str) -> String {
         if let Some(detail) = why.strip_prefix(head).and_then(|r| r.strip_suffix(tail)) {
             return tr(lang, Text::FailLostServer).replace("{}", detail);
         }
+    }
+    if let Some(detail) = why.strip_prefix("server_setup_differs: here / on the server: ") {
+        return format!("{}: {detail}", tr(lang, Text::FailSetupDiffers));
+    }
+    if why.starts_with("server_setup_unknown:") {
+        return tr(lang, Text::FailSetupUnknown).to_string();
     }
     let archive = format!(": {}", tr(Lang::En, Text::FailNoArchiveFile));
     if let Some(path) = why.strip_suffix(archive.as_str()) {

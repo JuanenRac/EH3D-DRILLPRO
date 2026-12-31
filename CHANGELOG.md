@@ -4,6 +4,29 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Before updating
+
+- The fault line of the control unit is now read during a job (`job_fault_check`, on). Not tried on a machine: if a job that used to finish stops with a fault, set `job_fault_check = off` in the machine file and report it.
+- `drillpro-plan --check` now ends with 1 when holes are left out for being outside the working area.
+- `run.bat` and `run.sh` keep their machine files in `run-data/` (copied from `config/` the first time) instead of using the files of the tests.
+
+### Fixed
+
+- **The classic screens say how a job ended:** finished, stopped or failed with its reason, and how much of it was done. Before, the window just closed.
+- **A fault of the control unit stops the job** (drivers and spindle off) instead of the steps going on being sent and counted.
+- **A job sent to a server is refused when the offset or the base thickness of the machine there is not the one set here,** or when the server cannot be asked.
+- A job request refused by a server for another reason than a field it does not know is no longer sent a second time.
+- A drill file that cannot be read is said so also when another one was already loaded, and the first Start after it asks to look again.
+- A tool missing in the tool table is shown with the values it will be drilled with, and the warning is given also without a table and in the plan. A spindle speed the control unit cannot give is said with the speed it will turn at.
+- A real machine is not driven with the built-in machine configuration: a configuration file of the folder, or a saved one, is needed.
+- With a height map the head rises enough before moving to a higher point; a tool rack whose approach goes past the travel is refused; the handshake of the connection waits for the control unit to answer.
+- A machine file that cannot be read is no longer taken as empty (and the one replaced is kept as `.BAK`).
+- The panel is forgotten when another file is loaded, is shown on the main screen, is measured with the unit and the scale of the holes and cannot ask for copies on top of each other or off the table. The clipping typed in the form no longer changes the course of the machine.
+- **A held Enter or space answers once,** so it does not start or confirm a job by repeating.
+- The stopwatch guide of `machine_selftest.py` proposes no acceleration when the time of the ramps is smaller than what a hand can time.
+- The sample machine file of the tests is written anew.
+- An outline whose sides are all too short for a tab (a round board) gets its tabs spread along the outline (shared with ROUTEPRO).
+
 ## [0.3.6] - Z steps keep their time through the node
 
 ### Before updating
