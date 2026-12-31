@@ -31,6 +31,9 @@ pub const CHALLENGE_WAIT: Duration = Duration::from_secs(2);
 /// How long the connection to the node may take: a node that is off or has another address must not leave the program waiting for the system's own limit (a minute or two).
 pub const CONNECT_TIMEOUT: Duration = Duration::from_secs(3);
 
+/// The end of a wait that is spent spinning: the system's own sleep is not exact enough for the pause between two steps.
+const SPIN: Duration = Duration::from_micros(1_500);
+
 /// Frame types of the link (see the node's PROTOCOL document).
 pub mod kind {
     pub const HELLO: u8 = 0x01;
@@ -200,6 +203,8 @@ pub struct NodeTransport {
     spindle_reverse: bool,
     lamps: u8,
     draining: bool,
+    /// The last write was a stream (several bytes), which carries its own timing: a wait may end once the node has put it out.
+    streamed: bool,
     home_seen: Option<u8>,
     queue_fill: u32,
     node_sent: u32,
@@ -250,6 +255,7 @@ impl NodeTransport {
             spindle_reverse: false,
             lamps: 0,
             draining: false,
+            streamed: false,
             home_seen: None,
             queue_fill: 0,
             node_sent: 0,
@@ -482,6 +488,15 @@ impl NodeTransport {
         Ok(())
     }
 
+    /// [`NodeTransport::pump`] of what has arrived already, without waiting for anything: the read timeout is far longer than the pause
+    /// between two steps.
+    fn pump_arrived(&mut self) -> io::Result<()> {
+        self.stream.set_nonblocking(true)?;
+        let read = self.pump();
+        self.stream.set_nonblocking(false)?;
+        read
+    }
+
     /// Keeps an armed session alive while the program has nothing to send.
     fn keep_alive(&mut self) -> io::Result<()> {
         if self.armed && self.last_tx.elapsed() >= Duration::from_millis(500) {
@@ -544,6 +559,7 @@ impl Transport for NodeTransport {
             self.queue_fill += chunk.len() as u32;
             self.written += chunk.len() as u64;
         }
+        self.streamed = bytes.len() > 1;
         self.fail_if_error()
     }
 
@@ -580,20 +596,26 @@ impl Transport for NodeTransport {
         }
     }
 
-    /// Waits `us` microseconds, or less when the node has already put out everything written (the
-    /// stream is its own clock). Pings meanwhile so the node does not stop an armed session.
+    /// Waits `us` microseconds. After a stream it may end sooner, when the node has already put out everything written (the stream is
+    /// its own clock); the pause after a single byte is the time between two steps and lasts whole. Pings meanwhile so the node does
+    /// not stop an armed session.
     fn sleep_us(&mut self, us: u64) {
         let start = Instant::now();
         let total = Duration::from_micros(us);
-        while start.elapsed() < total {
-            let _ = self.pump();
+        loop {
+            let _ = self.pump_arrived();
             let _ = self.keep_alive();
-            if self.written > 0 && self.drained() && start.elapsed() >= Duration::from_millis(60) {
+            if self.streamed && self.drained() && start.elapsed() >= Duration::from_millis(60) {
+                return;
+            }
+            let left = total.saturating_sub(start.elapsed());
+            if left <= SPIN {
                 break;
             }
-            if total.saturating_sub(start.elapsed()) < Duration::from_millis(2) {
-                break;
-            }
+            std::thread::sleep((left - SPIN).min(Duration::from_millis(2)));
+        }
+        while start.elapsed() < total {
+            std::hint::spin_loop();
         }
     }
 }

@@ -23,3 +23,4 @@ The first command only reads: it checks the machine file (speeds against the ser
 | 6 | Move or panelize the job, then run it | The board stays centred inside the clipping | |
 | 7 | Press Stop during a job | The machine stops and the spindle goes off | |
 | 8 | Tool changer (only if the machine has one) | Rack positions and changes work; skip on a manual machine | |
+| 9 | Through the EH3D-NODE-BUNGARD (wired network), with the node updated: no tool in the chuck, spindle off, nothing on the table, a hand on the power switch. Put a dial gauge against the head at its top position and note it. Run a file of 20 holes; with a stopwatch or a video, time one plunge. Then run it five more times | One plunge takes its depth divided by the Z feed (about 1 s for 900 steps at 1 ms a step, not 18 s), the Z motor runs evenly without jerks or a whine from lost steps, and the gauge reads the same after every run | |

@@ -14,9 +14,10 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use eh3d_drillpro_protocol::bits::Z_POS;
 use eh3d_drillpro_protocol::link_auth;
 use eh3d_drillpro_protocol::node::{connect_stream, crc16, encode, kind, Decoder, NodeTransport};
-use eh3d_drillpro_protocol::Transport;
+use eh3d_drillpro_protocol::{run_steps, Step, Transport};
 
 #[test]
 fn crc_and_frame_match_the_firmware_vectors() {
@@ -92,6 +93,16 @@ fn fake_node(token: &'static str, capacity: u32) -> FakeNode {
 
 /// The same; with `challenge` false it is a node of an older firmware: no Challenge, and the token in the clear (Hello).
 fn fake_node_with(token: &'static str, capacity: u32, challenge: bool) -> FakeNode {
+    fake_node_full(token, capacity, challenge, true)
+}
+
+/// The same; with `answer_writes` false it says nothing after a Write, as the real node does between two of its periodic reports.
+fn fake_node_full(
+    token: &'static str,
+    capacity: u32,
+    challenge: bool,
+    answer_writes: bool,
+) -> FakeNode {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let addr = listener.local_addr().unwrap();
     let received = Arc::new(Mutex::new(Vec::new()));
@@ -194,7 +205,9 @@ fn fake_node_with(token: &'static str, capacity: u32, challenge: bool) -> FakeNo
                         if armed {
                             rc.lock().unwrap().extend(&f.payload);
                             let total = rc.lock().unwrap().len();
-                            s.write_all(&status(total, armed)).unwrap();
+                            if answer_writes {
+                                s.write_all(&status(total, armed)).unwrap();
+                            }
                         } else {
                             s.write_all(&encode(kind::ERROR, &[3]).unwrap()).unwrap();
                         }
@@ -291,6 +304,46 @@ fn waiting_ends_early_once_the_node_has_put_everything_out() {
         "waited {:?}",
         start.elapsed()
     );
+}
+
+#[test]
+fn z_steps_keep_their_time_while_the_node_says_nothing() {
+    let node = fake_node_full("t", 4096, true, false);
+    let mut t = NodeTransport::connect(node.addr, "t").unwrap();
+    t.arm().unwrap();
+    // 200 steps of Z, one byte and 1 ms each: 200 ms as planned, never less
+    let steps = vec![
+        Step {
+            byte: Z_POS,
+            delay_us: 1000.0
+        };
+        200
+    ];
+    let start = Instant::now();
+    run_steps(&mut t, &steps).unwrap();
+    let took = start.elapsed();
+    assert!(took >= Duration::from_millis(200), "too fast: {took:?}");
+    assert!(took < Duration::from_millis(400), "too slow: {took:?}");
+    let limit = Instant::now() + Duration::from_secs(5);
+    while node.received.lock().unwrap().len() < steps.len() && Instant::now() < limit {
+        thread::sleep(Duration::from_millis(10));
+    }
+    assert_eq!(*node.received.lock().unwrap(), vec![Z_POS; 200]);
+}
+
+#[test]
+fn a_slow_step_is_not_cut_short_because_the_node_has_put_its_byte_out() {
+    let node = fake_node("t", 4096);
+    let mut t = NodeTransport::connect(node.addr, "t").unwrap();
+    t.arm().unwrap();
+    // below 16 steps a second the pause after a single byte is longer than the early end of a stream
+    let start = Instant::now();
+    for _ in 0..3 {
+        t.write_byte(Z_POS).unwrap();
+        t.sleep_us(150_000);
+    }
+    let took = start.elapsed();
+    assert!(took >= Duration::from_millis(450), "waited {took:?}");
 }
 
 #[test]
