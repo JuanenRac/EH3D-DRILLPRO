@@ -3191,3 +3191,90 @@ fn fit_cells(text: &str, width: usize) -> String {
     }
     out
 }
+
+#[cfg(test)]
+mod panel_step_tests {
+    use super::*;
+    use std::path::Path;
+
+    /// The Panelization dialog over T1.NCD, whose holes span 25.4 by 25.4 mm.
+    fn open() -> ClassicApp {
+        let mut a = ClassicApp::new(Lang::En, Path::new("testdata"));
+        a.load_file(Path::new("testdata/T1.NCD"));
+        a.handle(Input::Char('p'));
+        a
+    }
+
+    fn write(a: &mut ClassicApp, values: [(usize, &str); 4]) {
+        let Dialog::Panel(d) = &mut a.dialog else {
+            panic!("the Panelization dialog is not open")
+        };
+        for (i, v) in values {
+            d.values[i] = v.to_string();
+        }
+    }
+
+    fn text(a: &ClassicApp) -> String {
+        let mut s = Screen::default();
+        a.render(&mut s);
+        s.to_text()
+    }
+
+    #[test]
+    fn the_step_proposed_is_the_board_and_a_millimetre() {
+        let a = open();
+        let Dialog::Panel(d) = &a.dialog else {
+            panic!("the Panelization dialog is not open")
+        };
+        assert_eq!(&d.values[2..4], ["026.40", "026.40"]);
+        let fit = |area: f64| format!("{:04}", (area / 26.4).floor() as u32);
+        assert_eq!(d.values[4..6], [fit(a.area.0), fit(a.area.1)]);
+    }
+
+    #[test]
+    fn the_step_written_is_the_distance_from_one_copy_to_the_next() {
+        let mut a = open();
+        write(
+            &mut a,
+            [(2, "100.00"), (3, "090.00"), (4, "0003"), (5, "0002")],
+        );
+        a.handle(Input::Enter);
+        let p = a.panel.expect("the panel is set");
+        assert_eq!((p.columns, p.rows, p.pitch_mm), (3, 2, (100.0, 90.0)));
+    }
+
+    #[test]
+    fn copies_that_do_not_fit_the_table_with_that_step_are_refused() {
+        let mut a = open();
+        write(
+            &mut a,
+            [(2, "200.00"), (3, "090.00"), (4, "0004"), (5, "0001")],
+        );
+        a.handle(Input::Enter);
+        assert!(a.panel.is_none(), "{}", text(&a));
+        assert!(matches!(a.dialog, Dialog::Panel(_)));
+    }
+
+    #[test]
+    fn a_step_shorter_than_the_board_is_warned_and_still_accepted() {
+        let mut a = open();
+        assert!(!text(&a).contains("overlap"), "{}", text(&a));
+        write(
+            &mut a,
+            [(2, "020.00"), (3, "030.00"), (4, "0002"), (5, "0002")],
+        );
+        assert!(text(&a).contains("overlap"), "{}", text(&a));
+        // one copy along the short axis: nothing lies on top of anything
+        write(
+            &mut a,
+            [(2, "020.00"), (3, "030.00"), (4, "0001"), (5, "0002")],
+        );
+        assert!(!text(&a).contains("overlap"), "{}", text(&a));
+        write(
+            &mut a,
+            [(2, "020.00"), (3, "030.00"), (4, "0002"), (5, "0002")],
+        );
+        a.handle(Input::Enter);
+        assert_eq!(a.panel.map(|p| p.pitch_mm), Some((20.0, 30.0)));
+    }
+}
