@@ -146,6 +146,12 @@ class Measure(unittest.TestCase):
                 raise EOFError
         return ask
 
+    def test_a_ramp_long_enough_to_time_is_still_proposed(self):
+        a = ms.implied_accel_mm_s2(4000.0, 1000.0, 1200)         # a very soft machine: the ramps take a second
+        v = 4000.0 / 60
+        code, out, report, proposals = run(["--dcf", DCF, "--measure"], self.script("200", repr(200.0 / v + v / a), "q"))
+        self.assertIn("OK       measure: XY acceleration", report)
+
     def test_measure_writes_a_new_file_and_leaves_the_dcf_alone(self):
         before = hashlib.sha256(read(DCF).encode()).hexdigest()
         a = ms.implied_accel_mm_s2(4000.0, 1000.0, 80)           # a machine whose ramp is 80 steps: ACCELERATION 5
@@ -155,12 +161,16 @@ class Measure(unittest.TestCase):
         vz = 5000.0 / 60
         t_z = 100.0 / vz + vz / az
         code, out, report, proposals = run(["--dcf", DCF, "--measure"], self.script("200", repr(t_xy), "100", repr(t_z), "12000", "6"))
-        self.assertEqual(code, 0, report)
+        # ramps of a few hundredths of a second are below what a hand on a stopwatch can time: no acceleration is proposed
+        self.assertEqual(code, 1, report)
+        self.assertIn("FALLO    measure: XY acceleration | not measurable with a stopwatch", report)
+        self.assertIn("FALLO    measure: Z acceleration | not measurable with a stopwatch", report)
         self.assertEqual(len(proposals), 1)
         text = list(proposals.values())[0]
         values, _ = ms.parse_dcf(text)
-        self.assertEqual(values["accel_xy"], 5.0)
-        self.assertEqual(values["accel_z"], 10.0)
+        shipped, _ = ms.parse_dcf(read(DCF))
+        self.assertEqual(values["accel_xy"], shipped["accel_xy"])
+        self.assertEqual(values["accel_z"], shipped["accel_z"])
         self.assertEqual(values["spindle_start"], 5.0)
         self.assertEqual(values["clip_x"], 495.0)                  # everything else is as it was
         self.assertIn("* SPINDLE START TIME", text)                # and the comments are kept

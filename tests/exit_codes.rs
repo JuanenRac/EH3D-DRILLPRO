@@ -50,8 +50,8 @@ fn a_plan_that_goes_well_ends_with_0() {
 }
 
 #[test]
-fn a_hole_outside_the_working_area_is_left_out_and_a_checked_plan_that_fits_ends_with_0() {
-    // the holes outside the working area never reach the plan, so the plan still fits the course
+fn a_checked_plan_that_leaves_holes_out_ends_with_1() {
+    // the holes outside the working area never reach the plan: a board with holes left out is not the board of the file
     let far = job(
         "exit_codes_far.ncd",
         "%
@@ -61,8 +61,14 @@ M30
 ",
     );
     let (code, out, err) = run(&[&far, "--check"]);
-    assert_eq!(code, Some(0), "{out}{err}");
+    assert_eq!(code, Some(1), "{out}{err}");
     assert!(out.contains("left out: 1"), "{out}");
+    let (code, out, err) = run(&[&far]);
+    assert_eq!(
+        code,
+        Some(0),
+        "without --check the plan is only said: {out}{err}"
+    );
 }
 
 #[test]
