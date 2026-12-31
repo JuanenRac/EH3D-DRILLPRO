@@ -474,11 +474,8 @@ impl App {
                 self.chosen.clone().unwrap_or(path)
             }
         };
-        self.mode = if self.error.is_none() {
-            Mode::Vectors
-        } else {
-            Mode::Main
-        };
+        // the main screen says which layers are left and whether the plan is out of date: no window goes over it
+        self.mode = Mode::Main;
         self.offer_drill_format(&source);
     }
 
