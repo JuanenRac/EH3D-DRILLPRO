@@ -4,6 +4,12 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.3.7] - Say how a job ended and keep within the limits
+
+### Before updating
+
+- job_fault_check is on by default and reads the error line between holes. Copy machine.cfg and your DCF files before updating. Not tried on a machine.
+
 ### Before updating
 
 - The fault line of the control unit is now read during a job (`job_fault_check`, on). Not tried on a machine: if a job that used to finish stops with a fault, set `job_fault_check = off` in the machine file and report it.
