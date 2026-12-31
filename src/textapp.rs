@@ -20,6 +20,46 @@ pub struct FieldState {
     pub can_undo: bool,
 }
 
+/// The keys that start or confirm a job: held down, one of them must answer only once.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Guarded {
+    Enter,
+    Space,
+}
+
+/// How long after a press the same key is taken as still held, where the terminal never says when a key is released.
+const HELD_GAP: std::time::Duration = std::time::Duration::from_millis(1100);
+
+/// Keeps a held key from answering again and again. A terminal that reports releases is believed; one that does not (and one that repeats a
+/// held key as new presses) is kept waiting a little over the delay with which a keyboard starts to repeat.
+#[derive(Debug, Default)]
+pub struct KeyGuard {
+    releases_seen: bool,
+    held: [bool; 2],
+    last: [Option<std::time::Instant>; 2],
+}
+
+impl KeyGuard {
+    /// Whether this press is a new one; `repeat` is what the system says of it, where it says.
+    pub fn press(&mut self, key: Guarded, repeat: bool, now: std::time::Instant) -> bool {
+        let i = key as usize;
+        let fresh = !repeat
+            && if self.releases_seen {
+                !self.held[i]
+            } else {
+                self.last[i].is_none_or(|t| now.saturating_duration_since(t) >= HELD_GAP)
+            };
+        self.held[i] = true;
+        self.last[i] = Some(now);
+        fresh
+    }
+
+    pub fn release(&mut self, key: Guarded) {
+        self.releases_seen = true;
+        self.held[key as usize] = false;
+    }
+}
+
 pub trait TextApp {
     fn handle(&mut self, input: Input);
     fn click(&mut self, col: usize, row: usize);
