@@ -82,7 +82,7 @@ GPL-3.0-or-later - see LICENSE
 * **作业压缩包、Offset 窗口和模拟**：作业可以打包成 ZIP 压缩包（Select File 窗口可进入其中，`drillpro JOB.ZIP` 会载入其中第一个钻孔文件）；文件名旁的箭头列出 `*.NCD`、`*.ZIP` 和 `*.*` 模式；刀具窗口和配置窗口的 Load 按钮用于选择要载入的文件；在真实机器上，Offset 窗口会让机器回零、跟随窗口的每一次移动并再次回零；模拟作业所用的时间与机器实际所需相同。
 * **提示音**：机器文件中的 `sound_finish` 和 `sound_tool_change` 分别可以是 off（默认）、`default`（程序自带的音调）或你自己的 WAV 文件路径；前者在作业自行结束时响起，后者在机器要求换刀时响起。 `sound_check_ok` 和 `sound_check_bad` 对使用钻头摄像头进行的电路板目视检查起同样作用（默认关闭；语音会说明检查合格或不合格）。
 * **多台机器和工位**：当 `connection = server` 时，`drillpro --machines` 列出服务器的所有机器，按工位分组，显示每台的状态、作业和就绪作业（服务器一次回答所有机器），`drillpro --machine ID` 把本程序的作业发给该机器，而不是机器文件中的那台；各机器同时运行，每台一个作业。
-* **与服务器的连接就是套件统一的连接：** 程序通过 EH3D-COMMON 的 `eh3d-serverclient`（所有机器程序共用的客户端）与 EH3D 服务器通信。每个请求都有时间限制，并以递增的间隔重试；创建作业的请求绝不会发送两次；服务器的拒绝会按其代码以系统语言说明。机器文件除 `server_address`、`server_token`、`server_machine` 和 `server_max_answer_mib` 外，还接受 `server_timeout_s`（1 到 120，默认 15）、`server_retries`（0 到 5，默认 2）和 `server_mdns`（默认 `off`）。`drillpro --server-status` 询问服务器的状态并打印连接的指标（请求数、重试、延迟）。
+* **与服务器的连接就是套件统一的连接：** 程序通过 EH3D-COMMON 的 `eh3d-serverclient`（所有机器程序共用的客户端）与 EH3D 服务器通信。每个请求都有时间限制，并以递增的间隔重试；创建作业的请求绝不会发送两次；服务器的拒绝会按其代码以系统语言说明。机器文件除 `server_address`、`server_token`、`server_machine` 和 `server_max_answer_mib` 外，还接受 `server_timeout_s`（1 到 120，默认 15）、`server_retries`（0 到 5，默认 2）和 `server_mdns`（默认 `off`）。`drillpro --server-status` 询问服务器的状态并打印连接的指标（请求数、重试、延迟）。写作 `https://` 的服务器只凭 `server_tls_pin` 中保存的证书使用。
 * **在“配置”窗口中选择连接：** 下拉列表列出作业到达机器的五种方式（模拟器、串口、USB 适配器、EH3D 节点和 EH3D 服务器），下方显示每种方式所需的内容：端口、地址和令牌、服务器上的机器；所选内容会经过检查，用“确定”应用，并写入机器文件而不改动其其他行。
 * **闪烁的光标：** 正在编辑的数字或文本字段的光标会闪烁（亮半秒、灭半秒），与其所遵循的界面一致。
 * **带连接点的拼板与可继续的作业：** 拼板外侧可留连接点（几个、多宽、在哪里），作业可跳过已完成的孔，停止后能继续；窗口以最大化打开。
