@@ -8,22 +8,26 @@
 use std::io;
 
 use eh3d_drillpro_protocol::connection::{save_connection, ConnectionConfig};
-use eh3d_drillpro_protocol::execute::{run_items, Hooks};
+use eh3d_drillpro_protocol::execute::{run_items_resting, Hooks};
 use eh3d_drillpro_protocol::job::{
     plan_drill_job_marked, Item, JobHole, JobMachine, JobTool, Pause,
 };
 use eh3d_drillpro_protocol::motion::Geometry;
 use eh3d_drillpro_protocol::safety::{Machine, Verified};
+use eh3d_drillpro_protocol::tuning::Tuning;
 use eh3d_drillpro_protocol::{ModemStatus, Pacing, Simulator, Transport};
 
-/// The simulator, with a fault line that goes up after some bytes, a handshake that takes its time and the height of the head at each X step.
+/// The simulator, with a fault line that goes up after some bytes, a handshake that takes its time and the height of the head on its way from the
+/// first hole to the second.
 #[derive(Default)]
 struct Unit {
     sim: Simulator,
     fault_after: Option<usize>,
     answers_after_us: u64,
     dtr_up_at: u64,
-    heights: Vec<(i64, i64)>,
+    highest: i64,
+    drilled: bool,
+    travel_z: Option<i64>,
 }
 
 impl Transport for Unit {
@@ -36,8 +40,11 @@ impl Transport for Unit {
     fn write_byte(&mut self, byte: u8) -> io::Result<()> {
         let x = self.sim.x_steps;
         self.sim.write_byte(byte)?;
-        if self.sim.x_steps != x {
-            self.heights.push((self.sim.x_steps, self.sim.z_steps));
+        // Z grows downwards: far below the highest point reached means a hole is being drilled, and the next X step is the way to the next one
+        self.highest = self.highest.min(self.sim.z_steps);
+        self.drilled |= self.sim.z_steps - self.highest > 500;
+        if self.drilled && self.sim.x_steps != x && self.travel_z.is_none() {
+            self.travel_z = Some(self.sim.z_steps);
         }
         Ok(())
     }
@@ -80,7 +87,7 @@ fn shop() -> JobMachine {
     }
 }
 
-fn job(lifts: &[f64]) -> Vec<Item> {
+fn job(lifts: &[f64]) -> (Vec<Item>, Vec<usize>) {
     let tools = [JobTool {
         number: 1,
         extra_stroke_mm: 0.5,
@@ -95,15 +102,19 @@ fn job(lifts: &[f64]) -> Vec<Item> {
             y_mm: 10.0,
         })
         .collect();
-    plan_drill_job_marked(&shop(), &tools, &holes, lifts, None).0
+    plan_drill_job_marked(&shop(), &tools, &holes, lifts, None)
 }
 
-fn run(unit: Unit, items: &[Item]) -> (Result<(), String>, Unit) {
+fn run(unit: Unit, job: &(Vec<Item>, Vec<usize>), check: bool) -> (Result<(), String>, Unit) {
     let mut m = Machine::new(unit);
     m.set_pacing(Pacing::Bytes);
+    m.set_tuning(Tuning {
+        job_fault_check: check,
+        ..Tuning::default()
+    });
     m.connect().unwrap();
     m.arm(Verified::all()).unwrap();
-    let ended = run_items(&mut m, items, &mut Quiet)
+    let ended = run_items_resting(&mut m, &job.0, &job.1, &mut Quiet)
         .map(|_| ())
         .map_err(|e| e.to_string());
     (ended, m.into_transport())
@@ -111,17 +122,20 @@ fn run(unit: Unit, items: &[Item]) -> (Result<(), String>, Unit) {
 
 #[test]
 fn a_fault_of_the_control_unit_stops_the_job() {
-    let items = job(&[0.0; 3]);
-    let (ended, clean) = run(Unit::default(), &items);
+    let holes = job(&[0.0; 3]);
+    let (ended, clean) = run(Unit::default(), &holes, true);
     assert_eq!(ended, Ok(()));
-    let unit = Unit {
+    let faulty = || Unit {
         fault_after: Some(clean.sim.sent.len() / 2),
         ..Unit::default()
     };
-    let (ended, unit) = run(unit, &items);
+    let (ended, unit) = run(faulty(), &holes, true);
     assert!(ended.is_err(), "the job went on after the fault");
     assert_eq!(unit.sim.sent.last(), Some(&0xC0));
     assert!(unit.sim.sent.len() < clean.sim.sent.len());
+    // with the check switched off the line is not looked at
+    let (ended, _) = run(faulty(), &holes, false);
+    assert_eq!(ended, Ok(()));
 }
 
 #[test]
@@ -136,14 +150,9 @@ fn a_control_unit_that_answers_late_is_still_connected() {
 #[test]
 fn the_head_rises_before_it_goes_to_a_higher_point_of_the_table() {
     let height_on_the_way = |lifts: &[f64]| {
-        let (ended, unit) = run(Unit::default(), &job(lifts));
+        let (ended, unit) = run(Unit::default(), &job(lifts), true);
         assert_eq!(ended, Ok(()));
-        let first = i64::from(shop().geometry.x_steps(12.5).abs());
-        unit.heights
-            .iter()
-            .find(|(x, _)| x.abs() > first + 5)
-            .expect("a travel to the second hole")
-            .1
+        unit.travel_z.expect("a travel to the second hole")
     };
     let flat = height_on_the_way(&[0.0, 0.0, 0.0]);
     let raised = height_on_the_way(&[0.0, 2.0, 0.0]);
