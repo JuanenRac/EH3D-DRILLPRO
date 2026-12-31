@@ -34,11 +34,15 @@ fn project(dir: &Path) -> PathBuf {
         id: "test-id".into(),
         name: "Invented board".into(),
         units: "millimetres".into(),
-        origin: "bottom-left".into(),
-        app: "test".into(),
-        app_version: "0.1.0".into(),
+        created: None,
     };
-    Project::create(&path, &new, &SaveOptions::default()).unwrap();
+    Project::create(
+        &path,
+        new,
+        &OpenOptions::default(),
+        &SaveOptions::default().atomic,
+    )
+    .unwrap();
     let record = br#"{"format_version":"1.0.0","layers":[
         {"path":"layers/plated.drl","kind":"drill","name":"Plated holes"},
         {"path":"layers/loose.drl","kind":"drill","name":"Loose holes"}]}"#;
