@@ -127,7 +127,7 @@ fn a_fault_of_the_control_unit_stops_the_job() {
 #[test]
 fn a_control_unit_that_answers_late_is_still_connected() {
     let unit = Unit {
-        answers_after_us: 100_000,
+        answers_after_us: 250_000,
         ..Unit::default()
     };
     assert!(Machine::new(unit).connect().is_ok());
