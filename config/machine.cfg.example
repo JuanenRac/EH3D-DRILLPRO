@@ -114,6 +114,9 @@ travel_ramp_steps = 400
 confirm_start = on
 # The dry run follows the exact steps of the plan on paper. If an axis would go past its course: reject refuses the job; warn only says so.
 dry_run = reject
+# The fault line of the control unit (DCD) is read between the holes and the paths of a job, and a fault stops it. off only for a machine
+# or an adapter whose line says fault when there is none.
+job_fault_check = on
 # How far past the course an axis may go before it counts, in mm (the play of the machine).
 dry_run_margin_mm = 0.5
 # A file whose work is smaller than this, in mm, in both directions looks like a wrong unit; one that starts further than sanity_far_mm

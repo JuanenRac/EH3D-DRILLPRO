@@ -49,6 +49,8 @@ pub enum MachineError {
     Io(io::Error),
     /// A reference search ended without the home line (RI: all three axes on their switches) rising.
     HomeNotFound,
+    /// The fault line of the control unit (DCD: overload or error) was up between two holes or paths of a job.
+    Fault,
 }
 
 impl From<io::Error> for MachineError {
@@ -69,6 +71,7 @@ impl std::fmt::Display for MachineError {
             MachineError::HomeNotFound => {
                 write!(f, "the reference search ended without the home signal")
             }
+            MachineError::Fault => write!(f, "the machine reported a fault during the job"),
         }
     }
 }

@@ -78,6 +78,9 @@ pub struct Tuning {
     /// The summary of the job (what it does, how long, how far the axes go, what looks wrong) is shown, and has to be accepted, before a job
     /// starts on a machine that moves. On by default.
     pub confirm_start: bool,
+    /// Look at the fault line (DCD) after each hole or path of a job and stop when it is up. `job_fault_check = off` for a control unit whose line
+    /// is not a fault signal.
+    pub job_fault_check: bool,
     /// A dry run of the plan that goes past the course of an axis: `true` refuses the job, `false` only warns. Refusing is the default.
     pub dry_run_reject: bool,
     /// How far past the course of an axis a dry run may go before it counts, in mm (the play of the machine).
@@ -137,6 +140,7 @@ impl Default for Tuning {
             search_hint_margin_steps: 300,
             travel_ramp_steps: 400,
             confirm_start: true,
+            job_fault_check: true,
             dry_run_reject: true,
             dry_run_margin_mm: 0.5,
             sanity_tiny_mm: 5.0,
@@ -230,6 +234,7 @@ impl Tuning {
                 self.home_watch_chunk_bytes = number(key, value, 0.0, 4000.0)? as u32
             }
             "confirm_start" => self.confirm_start = choice(key, value, "on", "off")?,
+            "job_fault_check" => self.job_fault_check = choice(key, value, "on", "off")?,
             "dry_run" => self.dry_run_reject = choice(key, value, "reject", "warn")?,
             "dry_run_margin_mm" => self.dry_run_margin_mm = number(key, value, 0.0, 20.0)?,
             "sanity_tiny_mm" => self.sanity_tiny_mm = number(key, value, 0.0, 100.0)?,

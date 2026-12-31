@@ -877,11 +877,15 @@ fn plan_job(
             } else {
                 p.z_up(p.z - end, fast_hz);
             }
-            if hi + 1 == group.len() {
+            if let Some((_, next)) = group.get(hi + 1) {
+                // on a table that is not flat the next hole may be higher: go up as much more, so that the travel keeps its free stroke over it
+                let next_shift = g.z_steps(next.abs()) as i64 * if *next >= 0.0 { -1 } else { 1 };
+                let more = (shift - next_shift).max(0) as u32;
+                let up = levels.stroke_steps.saturating_add(more).min(p.z);
+                p.z_up(up, fast_hz);
+            } else {
                 let all = p.z;
                 p.z_up(all, fast_hz);
-            } else {
-                p.z_up(levels.stroke_steps, fast_hz);
             }
             p.mark_done();
         }

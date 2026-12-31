@@ -499,10 +499,23 @@ pub fn update_machine_file(old: &str, pairs: &[(&str, String)]) -> String {
 /// Writes the connection of `config` into the machine file at `path` (the default one when `None`), keeping every other line, and makes the folder.
 pub fn save_connection(path: Option<&Path>, config: &ConnectionConfig) -> io::Result<()> {
     let file = path.map(Path::to_path_buf).unwrap_or_else(default_path);
-    let old = std::fs::read_to_string(&file).unwrap_or_default();
-    let text = update_machine_file(&old, &config.machine_file_pairs());
+    // only a file that is not there counts as empty: one that cannot be read (not UTF-8, locked) holds the tuning of the machine and is left as it is
+    let old = match std::fs::read_to_string(&file) {
+        Ok(old) => Some(old),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => None,
+        Err(e) => return Err(e),
+    };
+    let text = update_machine_file(
+        old.as_deref().unwrap_or_default(),
+        &config.machine_file_pairs(),
+    );
     if let Some(dir) = file.parent() {
         std::fs::create_dir_all(dir)?;
+    }
+    if let Some(old) = old {
+        let mut backup = file.as_os_str().to_owned();
+        backup.push(".BAK");
+        write_private_atomic(Path::new(&backup), old.as_bytes())?;
     }
     write_private_atomic(&file, text.as_bytes())
 }
