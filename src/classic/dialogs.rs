@@ -2790,12 +2790,14 @@ impl<E: ClassicEngine> ClassicApp<E> {
 
     pub(crate) fn open_panel(&mut self) -> Dialog {
         let (x0, y0, x1, y1) = self.engine.bounds().unwrap_or((0.0, 0.0, 0.0, 0.0));
+        // the step proposed leaves one millimetre between a copy and the next
+        let step = |board: f64| format!("{:06.2}", (board + 1.0).min(999.99));
         let mut d = PanelDlg {
             values: [
                 format!("{:06.2}", x1 - x0),
                 format!("{:06.2}", y1 - y0),
-                "01.00".into(),
-                "01.00".into(),
+                step(x1 - x0),
+                step(y1 - y0),
                 "0000".into(),
                 "0000".into(),
             ],
@@ -2818,13 +2820,12 @@ impl<E: ClassicEngine> ClassicApp<E> {
         Dialog::Panel(d)
     }
 
-    /// Copies that fit the working area (inferred from the original's figures: area / (board - spacing)).
+    /// Copies that fit the working area: the area over the step, the distance from one copy to the next.
     fn panel_calc(&self, d: &mut PanelDlg) {
         let num = |i: usize| -> f64 { d.values[i].trim().parse().unwrap_or(0.0) };
-        let n = |a: f64, b: f64, s: f64| {
-            let k = b - s;
-            if k > 0.0 {
-                (a / k).floor().clamp(0.0, 9999.0) as u32
+        let n = |area: f64, board: f64, step: f64| {
+            if board > 0.0 && step > 0.0 {
+                (area / step).floor().clamp(0.0, 9999.0) as u32
             } else {
                 0
             }
@@ -2841,7 +2842,7 @@ impl<E: ClassicEngine> ClassicApp<E> {
         // max chars, min, max, decimals, width
         match i {
             0 | 1 => (6, 0.0, 999.99, 2, 6),
-            2 | 3 => (5, 0.0, 99.99, 2, 5),
+            2 | 3 => (6, 0.0, 999.99, 2, 6),
             _ => (4, 0.0, 9999.0, 0, 4),
         }
     }
@@ -2913,17 +2914,16 @@ impl<E: ClassicEngine> ClassicApp<E> {
                         count <= 1 || (pitch > 0.0 && f64::from(count - 1) * pitch <= area)
                     };
                     if columns * rows > 1
-                        && !(fits(columns, num(0) - num(2), self.area.0)
-                            && fits(rows, num(1) - num(3), self.area.1))
+                        && !(fits(columns, num(2), self.area.0) && fits(rows, num(3), self.area.1))
                     {
                         d.error = Some(self.t(CText::InputError).to_string());
                         return Flow::Stay;
                     }
-                    // the copies are `pitch` apart: the board less the spacing, as the original's count works out
+                    // the step written is the distance from one copy to the next
                     self.panel = (columns * rows > 1).then_some(engine::Panel {
                         columns,
                         rows,
-                        pitch_mm: (num(0) - num(2), num(1) - num(3)),
+                        pitch_mm: (num(2), num(3)),
                         tabs: None,
                     });
                     Flow::Close
@@ -3012,8 +3012,8 @@ impl<E: ClassicEngine> ClassicApp<E> {
         let rows = [
             (6, CText::PzBoard, "X", 0usize, 6usize),
             (7, CText::PzBoard, "Y", 1, 6),
-            (9, CText::PzSpacing, "X", 2, 5),
-            (10, CText::PzSpacing, "Y", 3, 5),
+            (9, CText::PzStep, "X", 2, 6),
+            (10, CText::PzStep, "Y", 3, 6),
             (14, CText::PzNumber, "X", 4, 4),
             (15, CText::PzNumber, "Y", 5, 4),
         ];
@@ -3041,6 +3041,12 @@ impl<E: ClassicEngine> ClassicApp<E> {
             };
             button(s, x, y, 9, self.t(text), on, true);
             self.hit(x, y, 10, 2, Act::Dlg(b));
+        }
+        // a step shorter than the board puts a copy on top of the next: said, not refused
+        let num = |i: usize| d.values[i].trim().parse::<f64>().unwrap_or(0.0);
+        let overlaps = |axis: usize| num(4 + axis) > 1.0 && num(2 + axis) < num(axis);
+        if overlaps(0) || overlaps(1) {
+            s.text(25, 11, &fit_cells(self.t(CText::PzOverlap), 31), RED, GREY);
         }
         if let Some(e) = &d.error {
             s.text(25, 19, &e.chars().take(30).collect::<String>(), RED, GREY);

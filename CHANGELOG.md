@@ -4,6 +4,14 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Changed
+
+- **In the Panelization dialog the figure written is the Step, the distance from one copy to the next.** It replaces Spacing, which was taken away from the board size. Anyone who used to write 1 for Spacing must now write the board plus the gap; the dialog proposes the board plus 1 mm. A step can go up to 999.99 mm.
+
+### Added
+
+- **A step shorter than the board is warned as an overlap,** in eight languages, when there is more than one copy on that axis. It is not refused.
+
 ## [0.3.7] - Say how a job ended and keep within the limits
 
 ### Before updating
