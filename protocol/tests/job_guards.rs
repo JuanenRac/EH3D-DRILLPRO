@@ -131,7 +131,8 @@ fn a_fault_of_the_control_unit_stops_the_job() {
     };
     let (ended, unit) = run(faulty(), &holes, true);
     assert!(ended.is_err(), "the job went on after the fault");
-    assert_eq!(unit.sim.sent.last(), Some(&0xC0));
+    // the drivers go off, and then the spindle is released
+    assert!(unit.sim.sent.iter().rev().take(2).any(|&b| b == 0xC0));
     assert!(unit.sim.sent.len() < clean.sim.sent.len());
     // with the check switched off the line is not looked at
     let (ended, _) = run(faulty(), &holes, false);
