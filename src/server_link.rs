@@ -152,9 +152,73 @@ pub fn without_chain(request: &Value) -> Option<Value> {
     Some(plain)
 }
 
-/// The server turned a job down for a field it does not know: an old server answers 400 or 422 to the chaining of the request.
-pub fn chain_refused(status: u16) -> bool {
-    status == 400 || status == 422
+/// The server turned a job down for a field it does not know: an old server answers 400 or 422 and names it. Any other refusal of those statuses
+/// (a rack that is wrong, `bad_rack`) is the answer to the job and is shown: sending it again without the chaining would start it without
+/// knowing what the chuck holds.
+pub fn chain_refused(status: u16, body: &Value) -> bool {
+    let said = |key: &str| body[key].as_str().unwrap_or("").to_ascii_lowercase();
+    (status == 400 || status == 422)
+        && (said("detail").contains("unknown field") || said("error") == "unknown_field")
+}
+
+/// The values of the screen that the server does not take with the job: it plans with the ones of the configuration of its machine.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Setup {
+    pub offset_mm: (f64, f64),
+    pub base_mm: f64,
+    /// The board thickness, for a job whose request does not carry it (routing).
+    pub board_mm: Option<f64>,
+    /// The server plans a routing job with the routing configuration of the machine (`rcf`) when it has one.
+    pub routing: bool,
+}
+
+/// Refuses a job whose offset, base or board differ from the ones the server's machine would use, so that it is not cut somewhere else or at
+/// another depth than the screen shows. `machine` is what `GET /api/v1/machines/{id}` answers; an answer with no configuration in it cannot be
+/// compared and is refused too.
+pub fn check_setup(setup: &Setup, machine: &Value) -> Result<(), String> {
+    let (dcf, rcf) = (machine["dcf"].as_str(), machine["rcf"].as_str());
+    if dcf.is_none() && rcf.is_none() {
+        return Err(
+            "server_setup_unknown: the server did not give the configuration of its machine, so the offset, the base and the board cannot be checked"
+                .into(),
+        );
+    }
+    let (dcf, rcf) = (dcf.unwrap_or_default(), rcf.unwrap_or_default());
+    let settings = |text: &str| {
+        (!text.trim().is_empty())
+            .then(|| crate::config::parse(text).and_then(|c| c.settings()))
+            .flatten()
+    };
+    let found = if setup.routing {
+        settings(rcf).or_else(|| settings(dcf))
+    } else {
+        settings(dcf)
+    };
+    let offset = found.as_ref().map_or((0.0, 0.0), |m| m.offset_mm);
+    let base = found.as_ref().map_or(12.0, |m| m.base_mm);
+    let board = found.as_ref().map_or(1.6, |m| m.board_mm);
+    let differs = |a: f64, b: f64| (a - b).abs() >= 0.005 || (a - b).is_nan();
+    let mut wrong = Vec::new();
+    if differs(setup.offset_mm.0, offset.0) || differs(setup.offset_mm.1, offset.1) {
+        wrong.push(format!(
+            "offset {:.2} {:.2} / {:.2} {:.2} mm",
+            setup.offset_mm.0, setup.offset_mm.1, offset.0, offset.1
+        ));
+    }
+    if differs(setup.base_mm, base) {
+        wrong.push(format!("base {:.2} / {base:.2} mm", setup.base_mm));
+    }
+    if let Some(mine) = setup.board_mm.filter(|&mine| differs(mine, board)) {
+        wrong.push(format!("board {mine:.2} / {board:.2} mm"));
+    }
+    if wrong.is_empty() {
+        Ok(())
+    } else {
+        Err(format!(
+            "server_setup_differs: here / on the server: {}",
+            wrong.join(", ")
+        ))
+    }
 }
 
 /// What the server says went wrong, as one line.
@@ -212,8 +276,13 @@ mod tests {
         assert_eq!(placed["rack"]["slots"][1]["place"], 1);
         assert_eq!(placed["rack"]["carry_slot"], 4);
         assert_eq!(without_chain(&placed), Some(base));
-        assert!(chain_refused(400) && chain_refused(422));
-        assert!(!chain_refused(200) && !chain_refused(401) && !chain_refused(500));
+        let unknown = serde_json::json!({"error": "bad_request", "detail": "unknown field `rack`"});
+        assert!(chain_refused(400, &unknown) && chain_refused(422, &unknown));
+        for status in [200, 401, 500] {
+            assert!(!chain_refused(status, &unknown));
+        }
+        let bad_rack = serde_json::json!({"error": "bad_rack", "detail": "two tools in a place"});
+        assert!(!chain_refused(422, &bad_rack) && !chain_refused(400, &Value::Null));
     }
 
     fn client_at(address: String, token: &str) -> Client {

@@ -24,7 +24,7 @@ use crossterm::terminal::{
 use crate::app::Input;
 use crate::i18n::fold_key;
 use crate::screen::{Screen, COLS, CONTINUATION, ROWS};
-use crate::textapp::TextApp;
+use crate::textapp::{Guarded, KeyGuard, TextApp};
 
 /// The terminal's own 16 colours in the order of the CGA palette the screen uses (CGA blue is ANSI 4, and so on).
 const ANSI: [u8; 16] = [0, 4, 2, 6, 1, 5, 3, 7, 8, 12, 10, 14, 9, 13, 11, 15];
@@ -82,6 +82,23 @@ pub fn map_key(k: KeyEvent) -> Option<Input> {
     })
 }
 
+/// The input a key event stands for, with a held Enter or space answering only once.
+pub fn guarded_key(guard: &mut KeyGuard, k: KeyEvent, now: std::time::Instant) -> Option<Input> {
+    let key = match k.code {
+        KeyCode::Enter => Guarded::Enter,
+        KeyCode::Char(' ') => Guarded::Space,
+        _ => return map_key(k),
+    };
+    if k.kind == KeyEventKind::Release {
+        guard.release(key);
+        return None;
+    }
+    if !guard.press(key, k.kind == KeyEventKind::Repeat, now) {
+        return None;
+    }
+    map_key(k)
+}
+
 /// Where the screen's top-left cell goes in a terminal of `size` (columns, rows): the middle, from 1.
 pub fn origin_for(size: (u16, u16)) -> (u16, u16) {
     (
@@ -115,6 +132,7 @@ fn event_loop<A: TextApp>(app: &mut A, settings: &str, out: &mut io::Stdout) -> 
     let mut screen = Screen::default();
     let mut last_frame = String::new();
     let mut lang = app.lang();
+    let mut guard = KeyGuard::default();
     loop {
         let size = crossterm::terminal::size()?;
         let origin = origin_for(size);
@@ -153,7 +171,7 @@ fn event_loop<A: TextApp>(app: &mut A, settings: &str, out: &mut io::Stdout) -> 
                     }
                     if k.code == KeyCode::Char('s') && k.modifiers.contains(KeyModifiers::CONTROL) {
                         app.save_project();
-                    } else if let Some(i) = map_key(k) {
+                    } else if let Some(i) = guarded_key(&mut guard, k, std::time::Instant::now()) {
                         app.handle(i);
                     }
                 }

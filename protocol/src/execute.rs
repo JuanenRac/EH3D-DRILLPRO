@@ -245,6 +245,21 @@ pub fn run_items_resting<T: Transport>(
             m.emergency_stop();
             return Err(e);
         }
+        // the fault line is looked at with the head clear of the work, after each hole or path: a control unit that stopped by itself does not move
+        // the axes, and the job would go on counting holes that were never drilled
+        if safe.contains(&i) && m.tuning().job_fault_check {
+            match faulted(m) {
+                Ok(false) => {}
+                Ok(true) => {
+                    m.emergency_stop();
+                    return Err(MachineError::Fault);
+                }
+                Err(e) => {
+                    m.emergency_stop();
+                    return Err(e);
+                }
+            }
+        }
         if i + 1 < items.len() && safe.contains(&i) && hooks.pause_requested() {
             match rest_here(m, &items[..=i], hooks) {
                 Ok(true) => {}
@@ -295,6 +310,15 @@ fn spinning(done: &[Item]) -> Option<Spinning> {
         Some((rpm, wait_ms)) => Some(Spinning::Node { rpm, wait_ms }),
         None => (a & A_SPINDLE_RUN != 0).then_some(Spinning::Latches { a, b }),
     }
+}
+
+/// Whether the fault line is up, read twice 10 ms apart so that one glitch of the line does not end a job.
+fn faulted<T: Transport>(m: &mut Machine<T>) -> Result<bool, MachineError> {
+    if !m.read_inputs()?.fault {
+        return Ok(false);
+    }
+    m.sleep_us(10_000);
+    Ok(m.read_inputs()?.fault)
 }
 
 /// The pause itself. `Ok(false)` means the operator cancelled: the caller stops the machine.

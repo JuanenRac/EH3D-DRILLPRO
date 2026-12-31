@@ -345,6 +345,10 @@ impl<E: ClassicEngine> ClassicApp<E> {
 
     pub fn load_file(&mut self, path: &std::path::Path) {
         self.engine.load(path);
+        // the copies of the panel were asked for the board of before: a new file starts with none
+        if self.engine.file_loaded() && self.engine.error().is_none() {
+            self.panel = None;
+        }
         self.sync_vectors();
         if self.engine.file_loaded() {
             self.button = Button::Start;
@@ -471,6 +475,14 @@ impl<E: ClassicEngine> ClassicApp<E> {
         label(s, 48, 14, &fmt(b.3));
         // counters
         label(s, 62, 8, self.t(CText::LblCount));
+        if let Some(p) = self.panel {
+            label(
+                s,
+                62,
+                16,
+                &format!("{} {}x{}", self.t(CText::LblPanel), p.columns, p.rows),
+            );
+        }
         label(s, 62, 10, self.t(CText::LblTotal));
         label(s, 69, 10, &format!("{:05}", self.holes()));
         label(s, 62, 11, self.t(CText::LblDone));
@@ -551,7 +563,8 @@ impl<E: ClassicEngine> ClassicApp<E> {
         if let Some(m) = self.engine.settings_mut() {
             m.scale = self.form.scale;
             m.offset_mm = self.form.offset;
-            m.clip_mm = self.form.clip;
+            // the area of the form clips the job (see `job_options`); the course of the machine, which its searches for home need whole, stays
+            // the one of the machine file
             m.board_mm = self.form.board;
             m.base_mm = self.form.base;
         }
@@ -744,6 +757,28 @@ impl<E: ClassicEngine> ClassicApp<E> {
         }
     }
 
+    /// What is shown when a job is over: nothing after a simulation that did all of it; otherwise how it ended (with the reason when it failed)
+    /// and how much of it was done.
+    fn result_window(&self) -> Dialog {
+        let outcome = self.engine.outcome();
+        let head = match &outcome {
+            engine::Outcome::Completed if !self.engine.is_real_job() => return Dialog::None,
+            engine::Outcome::Completed => self.t(CText::JobFinished).to_string(),
+            engine::Outcome::Cancelled => self.t(CText::JobStopped).to_string(),
+            engine::Outcome::Failed(why) => format!(
+                "{}\n{}",
+                self.t(CText::JobFailed),
+                crate::texts::failure_text(self.lang(), why)
+            ),
+        };
+        Dialog::Message(format!(
+            "{head}\n{} {} / {}",
+            self.t(CText::JobCount),
+            self.engine.done(),
+            self.engine.planned()
+        ))
+    }
+
     /// The finished-with-the-dialog path: asks to save the changed settings, or quits.
     fn leave(&mut self) -> Dialog {
         if self.dirty {
@@ -862,7 +897,7 @@ impl<E: ClassicEngine> TextApp for ClassicApp<E> {
             let more = self.engine.tick(1);
             if !more {
                 self.interrupted = false;
-                self.dialog = Dialog::None;
+                self.dialog = self.result_window();
             }
             return more;
         }

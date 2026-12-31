@@ -330,7 +330,26 @@ pub fn job_rack(
     if let Some(out) = rack.first_outside(tools, rack_reach(m)) {
         return Err(RackRefusal::Outside(out));
     }
+    let visited = 0..rack.places.len().min(tools + 1);
+    check_approach(&rack, rack_reach(m), visited)?;
     Ok(Some(rack))
+}
+
+/// The chuck comes to a place and leaves it from `approach_mm` beside it along X: that point too has to be one the machine reaches, or the axis runs
+/// into its switch and the position is lost.
+fn check_approach(
+    rack: &Rack,
+    reach: (f64, f64, f64),
+    places: impl IntoIterator<Item = usize>,
+) -> Result<(), RackRefusal> {
+    let approach = rack.travel.as_ref().map_or(0.0, |t| t.approach_mm);
+    for place in places {
+        let x = rack.places[place].0 + approach;
+        if !(0.0..=reach.0).contains(&x) {
+            return Err(RackRefusal::Outside(place));
+        }
+    }
+    Ok(())
 }
 
 /// The same rack for a job that is one of several in a load: its tools are in the places after the ones of the jobs before, and the chuck is handed on
@@ -400,7 +419,7 @@ fn checked_rack(
     if options.rack_carry_in && options.rack_first > 0 && options.rack_carry_slot.is_none() {
         used.push(options.rack_first);
     }
-    for place in used {
+    for &place in &used {
         if place >= rack.places.len() || !rack.defined.get(place).copied().unwrap_or(false) {
             return Err(RackRefusal::Gap(place));
         }
@@ -412,6 +431,7 @@ fn checked_rack(
             return Err(RackRefusal::Outside(place));
         }
     }
+    check_approach(&rack, reach, used)?;
     Ok(Some(
         rack.in_load(
             options.rack_first,
@@ -420,6 +440,29 @@ fn checked_rack(
         )
         .with_slots(options.rack_slots.clone(), options.rack_carry_slot),
     ))
+}
+
+/// The values a tool that the table does not give is drilled with. The one place they are written: the screens show these and the plan uses them.
+pub fn default_tool(number: u8) -> crate::tools::Tool {
+    crate::tools::Tool {
+        number,
+        extra_stroke_mm: 0.0,
+        feed_mm_min: 1000,
+        spindle_rpm: 60_000,
+    }
+}
+
+/// The tools of a job whose spindle speed the control unit cannot give, as `T1: 12000 -> 30000`: it has 16 speeds, from 30000 to 60000 rpm in
+/// steps of 2000, and turns at the next one below (at the lowest or the highest outside them).
+pub fn spindle_substitutes(asked: &[(u8, u32)]) -> Vec<String> {
+    use crate::protocol::latches::{spindle_level, SPINDLE_MIN_RPM, SPINDLE_STEP_RPM};
+    asked
+        .iter()
+        .filter_map(|&(tool, rpm)| {
+            let given = SPINDLE_MIN_RPM + u32::from(spindle_level(rpm)) * SPINDLE_STEP_RPM;
+            (given != rpm).then(|| format!("T{tool}: {rpm} -> {given}"))
+        })
+        .collect()
 }
 
 /// The warning for tools that run with the cautious defaults: the text of the language, the numbers of the tools and, for each whose line of the table could not be
@@ -576,7 +619,8 @@ pub fn cut_tabs(points: &[(f64, f64)], tabs: &Tabs) -> Vec<Vec<(f64, f64)>> {
         pieces.last_mut().expect("a piece").push(b);
     }
     if !cut_any {
-        return vec![points.to_vec()];
+        // no side is long enough for a tab (a round outline, rounded corners): the tabs are spread along the whole outline instead
+        return cut_tabs_along(points, tabs);
     }
     // the last piece ends where the path began: it goes on into the first one
     if pieces.len() > 1 {
@@ -588,6 +632,61 @@ pub fn cut_tabs(points: &[(f64, f64)], tabs: &Tabs) -> Vec<Vec<(f64, f64)>> {
         // the joined piece starts in the middle of the path: it goes first in the order of the pieces only for the router's sake, so put it where it was (last)
         let joined = pieces.remove(0);
         pieces.push(joined);
+    }
+    pieces
+}
+
+/// As many tabs as four sides would have, evenly along a closed path whatever its sides are; the path is left whole when it is too short to
+/// hold them with as much bridge as gap.
+fn cut_tabs_along(points: &[(f64, f64)], tabs: &Tabs) -> Vec<Vec<(f64, f64)>> {
+    let sides: Vec<f64> = points
+        .windows(2)
+        .map(|p| (p[1].0 - p[0].0).hypot(p[1].1 - p[0].1))
+        .collect();
+    let total: f64 = sides.iter().sum();
+    let count = tabs.per_side as usize * 4;
+    if total < count as f64 * 2.0 * tabs.width_mm {
+        return vec![points.to_vec()];
+    }
+    let gaps: Vec<(f64, f64)> = (0..count)
+        .map(|k| {
+            let middle = (k as f64 + 0.5) * total / count as f64;
+            (middle - tabs.width_mm / 2.0, middle + tabs.width_mm / 2.0)
+        })
+        .collect();
+    let mut pieces: Vec<Vec<(f64, f64)>> = vec![vec![points[0]]];
+    let mut cutting = true;
+    let mut gap = 0;
+    let mut walked = 0.0;
+    for (pair, &len) in points.windows(2).zip(&sides) {
+        let (a, b) = (pair[0], pair[1]);
+        let at = |d: f64| {
+            let t = (d - walked) / len;
+            (a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t)
+        };
+        while gap < gaps.len() && len > 0.0 {
+            let (from, to) = gaps[gap];
+            if cutting && from <= walked + len {
+                pieces.last_mut().expect("a piece").push(at(from));
+                cutting = false;
+            }
+            if !cutting && to <= walked + len {
+                pieces.push(vec![at(to)]);
+                cutting = true;
+                gap += 1;
+                continue;
+            }
+            break;
+        }
+        if cutting {
+            pieces.last_mut().expect("a piece").push(b);
+        }
+        walked += len;
+    }
+    // the last piece ends where the path began: it goes on into the first one
+    let first = pieces.remove(0);
+    if let Some(last) = pieces.last_mut() {
+        last.extend(first.into_iter().skip(1));
     }
     pieces
 }

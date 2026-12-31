@@ -278,9 +278,10 @@ impl<E: ClassicEngine> ClassicApp<E> {
                         self.engine.answer(true)
                     }
                     Act::Dlg(Dlg::Abort) if self.engine.question().is_some() => {
+                        let stopped = self.stopped_window();
                         self.engine.answer(false);
                         if !self.engine.stopping() {
-                            self.dialog = Dialog::None;
+                            self.dialog = stopped;
                         }
                     }
                     _ => {}
@@ -364,10 +365,26 @@ impl<E: ClassicEngine> ClassicApp<E> {
 
     fn abort_job(&mut self) {
         self.interrupted = false;
+        // what a machine has done is read before the job is dropped, and said
+        let stopped = self.stopped_window();
         self.engine.stop();
         if !self.engine.stopping() {
-            self.dialog = Dialog::None;
+            self.dialog = stopped;
         }
+    }
+
+    /// The window of a job on a machine that the operator stops; nothing for a simulation.
+    fn stopped_window(&self) -> Dialog {
+        if !self.engine.is_real_job() {
+            return Dialog::None;
+        }
+        Dialog::Message(format!(
+            "{}\n{} {} / {}",
+            self.t(CText::JobStopped),
+            self.t(CText::JobCount),
+            self.engine.done(),
+            self.engine.planned()
+        ))
     }
 
     /// The window after Esc during the job: INTERRUPTED, what next, Cont. and Abort.
@@ -586,11 +603,28 @@ impl<E: ClassicEngine> ClassicApp<E> {
             }
             Dialog::About => self.render_about(s),
             Dialog::Message(m) => {
-                let m = &crate::texts::failure_text(self.lang(), m);
-                let w = (str_width(m) + 6).min(COLS);
+                let m = crate::texts::failure_text(self.lang(), m);
+                // one line or several; a line too long for the screen goes on in the next
+                let mut lines = Vec::new();
+                for part in m.split('\n') {
+                    let mut rest = part.to_string();
+                    while str_width(&rest) > COLS - 8 {
+                        let (first, more) = crate::classic::split_two(&rest, COLS - 8);
+                        if more.is_empty() {
+                            break;
+                        }
+                        lines.push(first);
+                        rest = more;
+                    }
+                    lines.push(rest);
+                }
+                lines.truncate(10);
+                let w = (lines.iter().map(|l| str_width(l)).max().unwrap_or(0) + 6).min(COLS);
                 let x = (COLS - w) / 2;
-                window(s, x, 10, w, 5, "", false);
-                s.text_centered(12, x, w, m, INK, GREY);
+                window(s, x, 10, w, lines.len() + 4, "", false);
+                for (i, line) in lines.iter().enumerate() {
+                    s.text_centered(12 + i, x, w, line, INK, GREY);
+                }
             }
             Dialog::Summary => self.render_summary(s),
             Dialog::Running => self.render_running(s),
@@ -1159,12 +1193,15 @@ impl<E: ClassicEngine> ClassicApp<E> {
         if self.engine.format_refused() {
             return Flow::to(self.open_format(path));
         }
-        // a file that cannot be read is said so in a window, as the original does; otherwise its tool data follow
-        if !self.engine.file_loaded() {
-            if let Some(e) = self.engine.error() {
-                let msg: String = e.chars().take(70).collect();
-                return Flow::to(Dialog::Message(msg));
+        // a file that cannot be read is said so in a window, as the original does, also when the one of before stays loaded; otherwise its tool
+        // data follow
+        if let Some(e) = self.engine.error() {
+            let mut msg: String = e.chars().take(140).collect();
+            if let Some(name) = self.engine.file_name() {
+                let still = crate::texts::tr(self.lang(), crate::texts::Text::StillLoaded);
+                msg = format!("{msg}\n{}", still.replace("{}", &name));
             }
+            return Flow::to(Dialog::Message(msg));
         }
         // the original shows its tool data right after loading
         Flow::to(self.open_tools())
@@ -2871,6 +2908,17 @@ impl<E: ClassicEngine> ClassicApp<E> {
                 if self.pz_commit(d) {
                     let num = |i: usize| d.values[i].trim().parse::<f64>().unwrap_or(0.0);
                     let (columns, rows) = (num(4) as u32, num(5) as u32);
+                    // copies that start one on top of the other, or more of them than the table holds, are a mistake of the figures
+                    let fits = |count: u32, pitch: f64, area: f64| {
+                        count <= 1 || (pitch > 0.0 && f64::from(count - 1) * pitch <= area)
+                    };
+                    if columns * rows > 1
+                        && !(fits(columns, num(0) - num(2), self.area.0)
+                            && fits(rows, num(1) - num(3), self.area.1))
+                    {
+                        d.error = Some(self.t(CText::InputError).to_string());
+                        return Flow::Stay;
+                    }
                     // the copies are `pitch` apart: the board less the spacing, as the original's count works out
                     self.panel = (columns * rows > 1).then_some(engine::Panel {
                         columns,

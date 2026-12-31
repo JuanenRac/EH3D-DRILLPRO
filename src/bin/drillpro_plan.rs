@@ -11,7 +11,7 @@
 //! plan, how far each axis goes, the time, the checks of the work and the verdict of the dry run against the course of the machine file. `--sort` orders the holes of each tool,
 //! `--from` and `--to` take the vectors of the file from one to the other (counted from 1), `--skip-tool` switches a tool off (it may be given several times), `--skip-duplicates` leaves
 //! out a hole that repeats the place of an earlier hole of the same tool, `--per-tool` adds a line for each tool (its holes and the travel of the drill) and `--check` ends with the
-//! code 1 when the plan leaves the course of the machine, so that a script can tell without reading the lines.
+//! code 1 when the plan leaves the course of the machine or holes are left out for being outside the working area, so that a script can tell without reading the lines.
 //!
 //! The exit codes are those of the suite: 0 when the run went well, 1 when a check was not passed (the plan leaves the course with `--check`, the plans of a project are out of date)
 //! or the work could not be done (a file that is not there or cannot be read), 2 when the command line was used wrongly (an option or a command that does not exist, a value
@@ -159,7 +159,7 @@ fn project(
                 for line in &lines {
                     println!("{line}");
                 }
-                fits_all &= fits;
+                fits_all &= fits && all_holes_in(&lines);
                 made.push((layer, lines));
             }
             if check && !fits_all {
@@ -235,10 +235,19 @@ fn run(mut args: Vec<String>) -> Result<u8, Fail> {
     let mut app = new_app();
     app.load_file(Path::new(&args[0]));
     let (lines, fits) = app.plan_report_with(per_tool)?;
-    for line in lines {
+    for line in &lines {
         println!("{line}");
     }
-    Ok(if fits || !check { 0 } else { 1 })
+    Ok(if (fits && all_holes_in(&lines)) || !check {
+        0
+    } else {
+        1
+    })
+}
+
+/// Whether the plan has every hole of the file: the line of the holes left out says none.
+fn all_holes_in(lines: &[String]) -> bool {
+    lines.iter().any(|l| l == "left out: 0")
 }
 
 fn main() -> ExitCode {

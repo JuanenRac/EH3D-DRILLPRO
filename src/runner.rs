@@ -300,6 +300,27 @@ impl RealRun {
         hole_ends: Vec<usize>,
         items_total: usize,
     ) -> Self {
+        Self::follow_new(config, request, hole_ends, items_total, None)
+    }
+
+    /// [`RealRun::start_on_server`] that first compares `setup` with the machine of the server and sends nothing when they differ.
+    pub fn start_on_server_checked(
+        config: ConnectionConfig,
+        request: serde_json::Value,
+        hole_ends: Vec<usize>,
+        items_total: usize,
+        setup: crate::server_link::Setup,
+    ) -> Self {
+        Self::follow_new(config, request, hole_ends, items_total, Some(setup))
+    }
+
+    fn follow_new(
+        config: ConnectionConfig,
+        request: serde_json::Value,
+        hole_ends: Vec<usize>,
+        items_total: usize,
+        setup: Option<crate::server_link::Setup>,
+    ) -> Self {
         let shared = Arc::new(Shared {
             notes: Mutex::new(ServerNotes::default()),
             state: Mutex::new(RunState::Connecting),
@@ -314,8 +335,12 @@ impl RealRun {
         });
         let worker = shared.clone();
         let handle = thread::spawn(move || {
-            let result =
-                caught(|| follow_on_server(&config, &request, &hole_ends, items_total, &worker));
+            let result = caught(|| {
+                if let Some(setup) = setup {
+                    check_server_setup(&config, &setup)?;
+                }
+                follow_on_server(&config, &request, &hole_ends, items_total, &worker)
+            });
             if let Err(why) = result {
                 worker.set(RunState::Failed(why));
             }
@@ -499,6 +524,25 @@ fn state_of(job: &serde_json::Value) -> RunState {
 /// The head is asked every this many turns of the loop that follows a job (a turn is a quarter of a second).
 const HEAD_EVERY: u32 = 8;
 
+/// Reads the machine of the server and compares it with what the screen shows (see [`crate::server_link::check_setup`]).
+fn check_server_setup(
+    config: &ConnectionConfig,
+    setup: &crate::server_link::Setup,
+) -> Result<(), String> {
+    use crate::server_link::{check_setup, error_text, Client};
+    let client = Client::new(config);
+    // an empty address or machine is told by the sending itself
+    if client.address.is_empty() || client.machine.is_empty() {
+        return Ok(());
+    }
+    let path = format!("/api/v1/machines/{}", path_segment(&client.machine));
+    let (status, machine) = client.call("GET", &path, None)?;
+    if status != 200 {
+        return Err(error_text(status, &machine));
+    }
+    check_setup(setup, &machine)
+}
+
 fn follow_on_server(
     config: &ConnectionConfig,
     request: &serde_json::Value,
@@ -514,7 +558,7 @@ fn follow_on_server(
     let jobs_path = format!("/api/v1/machines/{}/jobs", path_segment(&client.machine));
     let (mut status, mut job) = client.call("POST", &jobs_path, Some(request))?;
     let mut chain_dropped = false;
-    if chain_refused(status) {
+    if chain_refused(status, &job) {
         // an older server turns the chaining down: the job goes again without it and the run says so
         if let Some(plain) = without_chain(request) {
             (status, job) = client.call("POST", &jobs_path, Some(&plain))?;

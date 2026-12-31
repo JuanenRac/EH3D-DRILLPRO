@@ -109,6 +109,33 @@ fn save_png(img: &egui::ColorImage, path: &std::path::Path) -> std::io::Result<(
     w.write_image_data(&data).map_err(std::io::Error::other)
 }
 
+/// The events without the repeats of a held Enter or space: a job is started or confirmed once for each time the key goes down.
+fn without_held_repeats(events: Vec<egui::Event>) -> Vec<egui::Event> {
+    let space_repeats = events.iter().any(|e| {
+        matches!(
+            e,
+            egui::Event::Key {
+                key: Key::Space,
+                pressed: true,
+                repeat: true,
+                ..
+            }
+        )
+    });
+    events
+        .into_iter()
+        .filter(|e| match e {
+            egui::Event::Key {
+                key: Key::Enter | Key::Space,
+                repeat: true,
+                ..
+            } => false,
+            egui::Event::Text(t) => !(space_repeats && t.chars().all(|c| c == ' ')),
+            _ => true,
+        })
+        .collect()
+}
+
 struct Gui<A: TextApp> {
     capture: Option<Capture>,
     done: std::sync::Arc<std::sync::atomic::AtomicBool>,
@@ -135,7 +162,7 @@ fn clipboard_has_text() -> bool {
 impl<A: TextApp> Gui<A> {
     fn translate_events(&mut self, ctx: &egui::Context) {
         let events = ctx.input(|i| i.events.clone());
-        for ev in events {
+        for ev in without_held_repeats(events) {
             match ev {
                 egui::Event::Key {
                     key,
@@ -551,4 +578,31 @@ pub fn run_capture_icon<A: TextApp + 'static>(
             }))
         }),
     )
+}
+
+#[cfg(test)]
+mod held_tests {
+    use super::*;
+
+    fn key(key: Key, repeat: bool) -> egui::Event {
+        egui::Event::Key {
+            key,
+            physical_key: None,
+            pressed: true,
+            repeat,
+            modifiers: egui::Modifiers::default(),
+        }
+    }
+
+    #[test]
+    fn a_held_enter_or_space_answers_once() {
+        let space = || egui::Event::Text(" ".into());
+        let first = vec![key(Key::Enter, false), key(Key::Space, false), space()];
+        assert_eq!(without_held_repeats(first.clone()), first);
+        let held = vec![key(Key::Enter, true), key(Key::Space, true), space()];
+        assert!(without_held_repeats(held).is_empty());
+        // the arrows go on repeating
+        let arrow = vec![key(Key::ArrowDown, true)];
+        assert_eq!(without_held_repeats(arrow.clone()), arrow);
+    }
 }

@@ -13,6 +13,11 @@ trap pause EXIT
 if [ ! -x "target/release/drillpro" ]; then
     NOPAUSE=1 ./build.sh || exit 1
 fi
-data=(--data "$PWD/testdata")
+# The data folder of the runs is a copy of config/ made the first time: change it freely, it is not part of the repository.
+data=(--data "$PWD/run-data")
 for a in "$@"; do [ "$a" = "--data" ] && data=(); done
+if [ "${#data[@]}" -gt 0 ]; then
+    mkdir -p run-data
+    for f in DRILLPRO.DCF DRILLPRO.DTD; do [ -f "run-data/$f" ] || cp "config/$f" "run-data/$f"; done
+fi
 "target/release/drillpro" "${data[@]}" "$@"

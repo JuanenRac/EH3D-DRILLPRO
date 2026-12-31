@@ -261,11 +261,28 @@ impl From<io::Error> for ConnectError {
     }
 }
 
+/// How long, in steps of 20 ms, the handshake waits for DCD to show what it should: a link that reports its lines from time to time (the node sends
+/// its state every 200 ms) may still hold the value from before the last order.
+const HANDSHAKE_POLLS: u32 = 25;
+
+/// DCD as soon as it shows `high`, or what it shows after the last poll.
+fn dcd_settled<T: Transport>(t: &mut T, high: bool) -> io::Result<bool> {
+    let mut dcd = t.status()?.dcd;
+    for _ in 0..HANDSHAKE_POLLS {
+        if dcd == high {
+            break;
+        }
+        t.sleep_us(20_000);
+        dcd = t.status()?.dcd;
+    }
+    Ok(dcd)
+}
+
 /// Handshake of the original program: DTR low -> DCD must be low; DTR high, send 0x00 and 0x10 -> DCD must be high.
 pub fn connect<T: Transport>(t: &mut T) -> Result<(), ConnectError> {
     t.set_dtr(false)?;
     t.sleep_us(200_000);
-    if t.status()?.dcd {
+    if dcd_settled(t, false)? {
         return Err(ConnectError::DcdStuckHigh);
     }
     t.set_dtr(true)?;
@@ -273,7 +290,7 @@ pub fn connect<T: Transport>(t: &mut T) -> Result<(), ConnectError> {
     t.write_byte(bits::HANDSHAKE[0])?;
     t.sleep_us(20_000);
     t.write_byte(bits::HANDSHAKE[1])?;
-    if !t.status()?.dcd {
+    if !dcd_settled(t, true)? {
         return Err(ConnectError::NoAnswer);
     }
     t.set_dtr(false)?;

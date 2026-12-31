@@ -36,6 +36,11 @@ translations! { CText, ctr, ALL_CTEXTS;
     BtnLoad => ["~L~oad", "Carga~r~", "Ca~r~ica", "La~d~en", "Char~g~er", "Carre~g~ar", "载入(~L~)", "読込(~L~)"],
     BtnPanelz => ["~P~anelz.", "~P~anel.", "~P~annel.", "~P~anel.", "~P~anél.", "~P~ainel", "拼板(~P~)", "面付け(~P~)"],
     BtnOffset => ["~O~ffset", "~D~espl.", "~O~ffset", "Versat~z~", "~D~écal.", "~D~eslc.", "原点(~O~)", "原点移動(~O~)"],
+    JobFinished => ["Job finished", "Trabajo terminado", "Lavoro terminato", "Auftrag beendet", "Travail terminé", "Trabalho terminado", "作业完成", "ジョブ完了"],
+    JobStopped => ["Job stopped before the end", "Trabajo detenido antes del final", "Lavoro fermato prima della fine", "Auftrag vor dem Ende angehalten", "Travail arrêté avant la fin", "Trabalho parado antes do fim", "作业在完成前已停止", "ジョブは途中で停止しました"],
+    JobFailed => ["Job failed", "El trabajo falló", "Lavoro fallito", "Auftrag fehlgeschlagen", "Le travail a échoué", "O trabalho falhou", "作业失败", "ジョブ失敗"],
+    JobCount => ["Done:", "Hechos:", "Fatti:", "Fertig:", "Faits :", "Feitos:", "已完成：", "完了："],
+    LblPanel => ["Panel:", "Panel:", "Pannello:", "Nutzen:", "Panneau :", "Painel:", "拼板：", "面付け："],
     BtnQuit => ["~Q~uit", "~S~alir", "~E~sci", "~B~eenden", "~Q~uitter", "Sai~r~", "退出(~Q~)", "終了(~Q~)"],
 
     // ---- Parameter dialog

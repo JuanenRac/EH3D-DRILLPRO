@@ -164,6 +164,10 @@ pub struct App {
     asking: Option<Vec<String>>,
     /// The window of a project that another program saved since it was read; `None` while there is nothing to say.
     changed: Option<Changed>,
+    /// The machine file is the one that comes inside the program (the data folder has none): a machine that moves is not run with it.
+    pub(crate) config_builtin: bool,
+    /// A file could not be read while another one stays loaded: the next start says so instead of running the old one.
+    stale: bool,
 }
 
 const MENU_BG: u8 = LIGHT_GRAY;
@@ -179,7 +183,9 @@ impl App {
         };
         let tool_text = read("DRILLPRO.DTD");
         // a folder with no machine file starts from the one that comes with the program, so the settings (the tool changer bar among them) can be changed and saved
-        let config_text = read("DRILLPRO.DCF").or_else(|| {
+        let own_config = read("DRILLPRO.DCF");
+        let config_builtin = own_config.is_none();
+        let config_text = own_config.or_else(|| {
             Some(
                 include_bytes!("../config/DRILLPRO.DCF")
                     .iter()
@@ -234,6 +240,8 @@ impl App {
             quit: false,
             asking: None,
             changed: None,
+            config_builtin,
+            stale: false,
         };
         app.dir = crate::config::work_dir(data_dir, app.config.as_ref());
         app.refresh_entries();
@@ -296,8 +304,14 @@ impl App {
         self.format_refused = false;
         if eh3d_project::manufacturing::is_project(path) {
             self.load_project(path);
-            return;
+        } else {
+            self.load_plain(path);
         }
+        // a load that failed leaves the file of before: the next start says so instead of running it
+        self.stale = self.error.is_some() && self.loaded.is_some() && !self.format_refused;
+    }
+
+    fn load_plain(&mut self, path: &Path) {
         self.warning = None;
         match std::fs::read(path) {
             Ok(bytes) => {
@@ -842,6 +856,7 @@ impl App {
         if repeats > 0 {
             out.push(format!("repeats left out: {repeats}"));
         }
+        out.extend(self.tool_warnings(&job_holes));
         if per_tool {
             for line in crate::job::tool_lines(&job_holes) {
                 out.push(format!(
@@ -875,6 +890,51 @@ impl App {
         })
     }
 
+    /// What the person should know about the tools of these holes before they are drilled: those the table does not give (also with no table at all)
+    /// and the speeds the control unit cannot give. `None` when there is nothing to say.
+    fn tool_warnings(&self, holes: &[JobHole]) -> Option<String> {
+        let mut used: Vec<u8> = holes.iter().map(|h| h.tool).collect();
+        used.sort_unstable();
+        used.dedup();
+        let of = |n: u8| self.tools.iter().find(|t| t.number == n);
+        let missing: Vec<u8> = used.iter().copied().filter(|&n| of(n).is_none()).collect();
+        let mut said = None;
+        if !missing.is_empty() {
+            let bad = self
+                .tools_text
+                .as_deref()
+                .map(|t| tools::parse_report(t).1)
+                .unwrap_or_default();
+            let bad: Vec<(usize, String)> = bad.iter().map(|b| (b.line, b.text.clone())).collect();
+            said = Some(crate::job::tool_defaults_message(
+                tr(self.lang, Text::ToolDefaults),
+                &missing,
+                &bad,
+            ));
+        }
+        // the server has its own spindle limits and says them itself
+        if self.connection.kind != ConnectionKind::Server {
+            let asked: Vec<(u8, u32)> = used
+                .iter()
+                .map(|&n| {
+                    let rpm =
+                        of(n).map_or(crate::job::default_tool(n).spindle_rpm, |t| t.spindle_rpm);
+                    (n, rpm)
+                })
+                .collect();
+            let other = crate::job::spindle_substitutes(&asked);
+            if !other.is_empty() {
+                let line = format!(
+                    "{} {}",
+                    tr(self.lang, Text::SpindleSpeeds),
+                    other.join(", ")
+                );
+                said = crate::summary::join_warnings(said, Some(line));
+            }
+        }
+        said
+    }
+
     /// A job that moves a machine has not ended yet: the screen stays with it, where Esc stops it, and no other job is started.
     fn machine_job_running(&self) -> bool {
         self.run
@@ -889,6 +949,17 @@ impl App {
         }
         // a refusal or a warning of an earlier start is not the answer to this one
         self.warning = None;
+        if std::mem::take(&mut self.stale) {
+            if let Some(l) = &self.loaded {
+                let name = l
+                    .path
+                    .file_name()
+                    .map(|n| n.to_string_lossy().to_string())
+                    .unwrap_or_default();
+                self.error = Some(tr(self.lang, Text::StillLoaded).replace("{}", &name));
+                return;
+            }
+        }
         if self.loaded.is_some() {
             self.error = None;
         }
@@ -898,7 +969,8 @@ impl App {
             return;
         };
         // without the machine file there is no table to keep the work in: a machine of this computer is not moved
-        if self.settings.is_none()
+        // the same with no file in the data folder: the values inside the program are those of another machine
+        if (self.settings.is_none() || self.config_builtin)
             && self.connection.is_real()
             && self.connection.kind != ConnectionKind::Server
         {
@@ -945,29 +1017,7 @@ impl App {
             .collect();
         // the tools of the job that the table does not give run with the cautious defaults (60000 rpm, 1000 mm/min, no extra stroke); the person is told which, and
         // the line that could not be read, if that is why
-        if self.tools_found {
-            let mut used: Vec<u8> = job_holes.iter().map(|h| h.tool).collect();
-            used.sort_unstable();
-            used.dedup();
-            let missing: Vec<u8> = used
-                .into_iter()
-                .filter(|u| !self.tools.iter().any(|t| t.number == *u))
-                .collect();
-            if !missing.is_empty() {
-                let bad = self
-                    .tools_text
-                    .as_deref()
-                    .map(|t| tools::parse_report(t).1)
-                    .unwrap_or_default();
-                let bad: Vec<(usize, String)> =
-                    bad.iter().map(|b| (b.line, b.text.clone())).collect();
-                self.warning = Some(crate::job::tool_defaults_message(
-                    tr(self.lang, Text::ToolDefaults),
-                    &missing,
-                    &bad,
-                ));
-            }
-        }
+        self.warning = self.tool_warnings(&job_holes);
         // the height map is not sent to the server, which plans the job on a flat table: the job would not be as deep as the screen shows
         if self.connection.kind == ConnectionKind::Server && self.job_options.table.is_some() {
             self.error = Some(tr(self.lang, Text::LevelServer).to_string());
@@ -1029,6 +1079,7 @@ impl App {
             if tuning.confirm_start && !self.summary_ok {
                 let mut lines = summary.lines(self.lang);
                 lines.extend(stroke_lines(self.lang, &self.tools, &used));
+                lines.extend(self.warning.clone());
                 self.summary = Some(lines);
                 self.mode = Mode::ConfirmStart;
                 return;
@@ -1045,13 +1096,21 @@ impl App {
                 .unwrap_or_default();
             let request =
                 server_drill_request(&name, self.board_mm, &tools, &job_holes, &self.job_options);
+            let setup = crate::server_link::Setup {
+                offset_mm: offset,
+                base_mm: self.job_machine().base_mm,
+                // the request carries the thickness, so the server plans with this one
+                board_mm: None,
+                routing: false,
+            };
             (
                 true,
-                Some(RealRun::start_on_server(
+                Some(RealRun::start_on_server_checked(
                     self.connection.clone(),
                     request,
                     marks.clone(),
                     items.len(),
+                    setup,
                 )),
             )
         } else if self.connection.is_real() {

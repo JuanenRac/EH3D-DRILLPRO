@@ -247,6 +247,10 @@ pub trait ClassicEngine {
     /// True once the job moved past the homing.
     fn started(&self) -> bool;
     fn done(&self) -> usize;
+    /// How many vectors the running (or just ended) job has to do, the copies of a panel included.
+    fn planned(&self) -> usize {
+        self.vectors()
+    }
     /// Advances the job; true while it goes on.
     fn tick(&mut self, n: usize) -> bool;
     /// How the job that has just stopped going on ended: a stopped or failed job is not a finished one.
@@ -284,6 +288,10 @@ pub fn outcome_of(real: Option<&RealRun>) -> Outcome {
 impl ClassicEngine for App {
     fn outcome(&self) -> Outcome {
         outcome_of(self.run.as_ref().and_then(|r| r.real.as_ref()))
+    }
+
+    fn planned(&self) -> usize {
+        self.run.as_ref().map_or(0, |r| r.total_holes)
     }
 
     fn kind(&self) -> Kind {
@@ -438,6 +446,8 @@ impl ClassicEngine for App {
         config::write_with_backup(&path, &out)?;
         self.config = config::parse(&out);
         self.config_text = Some(out);
+        // the folder has its own machine file from now on
+        self.config_builtin = false;
         Ok(path)
     }
 
@@ -451,8 +461,13 @@ impl ClassicEngine for App {
         let cfg =
             config::parse(&text).ok_or("the configuration file is not in the expected layout")?;
         self.settings = cfg.settings();
+        // the thickness of the file that was loaded is the one the job is cut with, as the screen shows it
+        if let Some(m) = &self.settings {
+            self.board_mm = m.board_mm;
+        }
         self.config = Some(cfg);
         self.config_text = Some(text);
+        self.config_builtin = false;
         self.settings_changed();
         Ok(())
     }
@@ -521,7 +536,18 @@ impl ClassicEngine for App {
 
     fn bounds(&self) -> Option<(f64, f64, f64, f64)> {
         let l = self.loaded.as_ref()?;
+        // the box is measured with the unit and the scale the holes are placed with, or the figures (and the panel made from them) are another board's
+        let unit_mm = self
+            .settings
+            .as_ref()
+            .map_or(crate::ncd::MIL_MM, |m| m.unit.mm());
+        let scale = self.settings.as_ref().map_or((1.0, 1.0), |m| m.scale);
+        let (kx, ky) = (
+            unit_mm / crate::ncd::MIL_MM * scale.0,
+            unit_mm / crate::ncd::MIL_MM * scale.1,
+        );
         crate::job::bounds_mm(&sort_holes(&l.file, self.sorting))
+            .map(|b| (b.0 * kx, b.1 * ky, b.2 * kx, b.3 * ky))
     }
 
     fn error(&self) -> Option<&str> {
@@ -565,9 +591,15 @@ impl ClassicEngine for App {
             .map(|i| {
                 let name = used.get(i).copied();
                 let tool = name.and_then(|n| self.tools.iter().find(|t| t.number == n));
-                let (stroke, feed, rpm) = tool.map_or((0.0, 50, 30000), |t| {
-                    (t.extra_stroke_mm, t.feed_mm_min, t.spindle_rpm)
-                });
+                // a tool the table does not give is shown with what it will be drilled with; a free place keeps the lowest values
+                let (stroke, feed, rpm) = match (tool, name) {
+                    (Some(t), _) => (t.extra_stroke_mm, t.feed_mm_min, t.spindle_rpm),
+                    (None, Some(n)) => {
+                        let t = crate::job::default_tool(n);
+                        (t.extra_stroke_mm, t.feed_mm_min, t.spindle_rpm)
+                    }
+                    (None, None) => (0.0, 50, 30000),
+                };
                 ToolRow {
                     name,
                     cells: vec![

@@ -161,3 +161,29 @@ fn start_classic_loads_the_file_the_command_line_names() {
     app.render(&mut s);
     assert!(s.to_text().contains("T1.NCD"));
 }
+
+#[test]
+fn a_held_enter_or_space_answers_once() {
+    use eh3d_drillpro::console::guarded_key;
+    use eh3d_drillpro::textapp::KeyGuard;
+    let start = std::time::Instant::now();
+    let at = |ms: u64| start + std::time::Duration::from_millis(ms);
+    let key = |code, kind| KeyEvent::new_with_kind(code, KeyModifiers::NONE, kind);
+    for code in [KeyCode::Enter, KeyCode::Char(' ')] {
+        // a terminal that reports releases: nothing more until the key is let go
+        let mut g = KeyGuard::default();
+        assert!(guarded_key(&mut g, key(code, KeyEventKind::Release), at(0)).is_none());
+        assert!(guarded_key(&mut g, key(code, KeyEventKind::Press), at(1)).is_some());
+        assert!(guarded_key(&mut g, key(code, KeyEventKind::Press), at(5000)).is_none());
+        assert!(guarded_key(&mut g, key(code, KeyEventKind::Release), at(5001)).is_none());
+        assert!(guarded_key(&mut g, key(code, KeyEventKind::Press), at(5002)).is_some());
+        // one that never does: the repeats of a held key come quickly
+        let mut g = KeyGuard::default();
+        assert!(guarded_key(&mut g, key(code, KeyEventKind::Press), at(0)).is_some());
+        for ms in [600, 633, 666] {
+            assert!(guarded_key(&mut g, key(code, KeyEventKind::Press), at(ms)).is_none());
+        }
+        assert!(guarded_key(&mut g, key(code, KeyEventKind::Press), at(3000)).is_some());
+        assert!(guarded_key(&mut g, key(code, KeyEventKind::Repeat), at(9000)).is_none());
+    }
+}

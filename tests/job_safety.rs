@@ -59,8 +59,8 @@ fn a_tool_whose_line_cannot_be_read_runs_with_the_cautious_values_and_the_person
 fn a_tool_with_no_line_at_all_is_named_too_and_a_complete_table_says_nothing() {
     let dir = scratch(
         "missing",
-        "01 0.5 1200 24000
-03 0.5 900 24000
+        "01 0.5 1200 30000
+03 0.5 900 30000
 ",
         THREE,
     );
@@ -76,9 +76,9 @@ fn a_tool_with_no_line_at_all_is_named_too_and_a_complete_table_says_nothing() {
     );
     let dir = scratch(
         "whole",
-        "01 0.5 1200 24000
-02 0.5 1200 24000
-03 0.5 900 24000
+        "01 0.5 1200 30000
+02 0.5 1200 30000
+03 0.5 900 30000
 ",
         THREE,
     );
