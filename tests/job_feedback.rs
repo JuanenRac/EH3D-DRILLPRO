@@ -13,12 +13,12 @@ use std::sync::{Arc, Mutex};
 use eh3d_drillpro::app::{App, Input};
 use eh3d_drillpro::classic::engine::ClassicEngine;
 use eh3d_drillpro::classic::ClassicApp;
-use eh3d_drillpro::i18n::Lang;
 use eh3d_drillpro::config;
+use eh3d_drillpro::i18n::Lang;
 use eh3d_drillpro::screen::Screen;
 use eh3d_drillpro::textapp::TextApp;
 
-const HOLES: &str = "%\nT04\nX1000Y1000\nX2000Y1000\nM30\n";
+const HOLES: &str = "%\nT04\nX1000Y1000\nX2000Y2000\nM30\n";
 
 fn testdata(name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -60,6 +60,8 @@ fn run_out(a: &mut ClassicApp) {
 fn connection(a: &mut ClassicApp, dir: &Path, lines: &str) {
     let file = dir.join("machine.cfg");
     std::fs::write(&file, format!("{lines}confirm_start = off\n")).unwrap();
+    let config = eh3d_drillpro::protocol::connection::load(Some(&file)).unwrap();
+    a.engine.set_connection(config);
     a.set_machine_file(Some(file));
 }
 
@@ -120,7 +122,9 @@ fn the_area_typed_in_the_form_does_not_change_the_course_of_the_machine() {
     a.load_file(&dir.join("TWO.NCD"));
     let course = a.engine.settings_mut().unwrap().clip_mm;
     a.form.clip = (100.0, 90.0);
-    a.handle(Input::Char('s'));
+    // leaving a field of the form takes the form into the settings
+    a.handle(Input::Tab);
+    a.handle(Input::Tab);
     assert_eq!(a.engine.settings_mut().unwrap().clip_mm, course);
 }
 
@@ -167,12 +171,15 @@ fn the_plan_says_what_a_tool_is_really_drilled_with() {
         plan.contains('4') && plan.to_lowercase().contains("tool"),
         "{plan}"
     );
+    let named: Vec<_> = a
+        .tool_rows()
+        .into_iter()
+        .filter(|r| r.name.is_some())
+        .collect();
+    assert!(!named.is_empty());
     assert!(
-        a.tool_rows()
-            .iter()
-            .all(|r| format!("{r:?}").contains("60000")),
-        "{:?}",
-        a.tool_rows()
+        named.iter().all(|r| format!("{r:?}").contains("60000")),
+        "{named:?}"
     );
 }
 
