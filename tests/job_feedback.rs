@@ -14,7 +14,7 @@ use eh3d_drillpro::app::{App, Input};
 use eh3d_drillpro::classic::engine::ClassicEngine;
 use eh3d_drillpro::classic::ClassicApp;
 use eh3d_drillpro::i18n::Lang;
-use eh3d_drillpro::protocol::config;
+use eh3d_drillpro::config;
 use eh3d_drillpro::screen::Screen;
 use eh3d_drillpro::textapp::TextApp;
 
