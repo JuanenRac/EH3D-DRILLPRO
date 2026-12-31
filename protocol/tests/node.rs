@@ -199,7 +199,12 @@ fn fake_node_full(
                         s.write_all(&encode(kind::HOME_SEEN, &[0b101]).unwrap())
                             .unwrap();
                     }
-                    kind::ARM if authed => armed = true,
+                    // the real node says it is armed in its next periodic report
+                    kind::ARM if authed => {
+                        armed = true;
+                        let total = rc.lock().unwrap().len();
+                        s.write_all(&status(total, armed)).unwrap();
+                    }
                     kind::DISARM if authed => armed = false,
                     kind::WRITE if authed => {
                         if armed {
@@ -311,6 +316,8 @@ fn z_steps_keep_their_time_while_the_node_says_nothing() {
     let node = fake_node_full("t", 4096, true, false);
     let mut t = NodeTransport::connect(node.addr, "t").unwrap();
     t.arm().unwrap();
+    // as in a job, the node's answer is in before the first step (a report from before the arming would disarm the program)
+    t.sleep_us(100_000);
     // 200 steps of Z, one byte and 1 ms each: 200 ms as planned, never less
     let steps = vec![
         Step {
@@ -336,6 +343,7 @@ fn a_slow_step_is_not_cut_short_because_the_node_has_put_its_byte_out() {
     let node = fake_node("t", 4096);
     let mut t = NodeTransport::connect(node.addr, "t").unwrap();
     t.arm().unwrap();
+    t.sleep_us(100_000);
     // below 16 steps a second the pause after a single byte is longer than the early end of a stream
     let start = Instant::now();
     for _ in 0..3 {
