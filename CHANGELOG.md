@@ -4,6 +4,12 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.3.6] - Z steps keep their time through the node
+
+### Before updating
+
+- If Z moves through the network node, flash EH3D-NODE-BUNGARD 0.2.2 or later before using this version: with an older node the Z steps can reach the machine in bursts and be lost. Not tried on a machine.
+
 ### Changed
 
 - **The shared library is pinned again:** the workflows build against EH3D-COMMON v0.5.6, and the check of the third-party notices uses the tool of the same version.
