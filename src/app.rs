@@ -165,7 +165,7 @@ pub struct App {
     /// The window of a project that another program saved since it was read; `None` while there is nothing to say.
     changed: Option<Changed>,
     /// The machine file is the one that comes inside the program (the data folder has none): a machine that moves is not run with it.
-    config_builtin: bool,
+    pub(crate) config_builtin: bool,
     /// A file could not be read while another one stays loaded: the next start says so instead of running the old one.
     stale: bool,
 }
