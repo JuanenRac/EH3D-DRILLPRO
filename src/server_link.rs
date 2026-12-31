@@ -176,12 +176,14 @@ pub struct Setup {
 /// another depth than the screen shows. `machine` is what `GET /api/v1/machines/{id}` answers; an answer with no configuration in it cannot be
 /// compared and is refused too.
 pub fn check_setup(setup: &Setup, machine: &Value) -> Result<(), String> {
-    let (Some(dcf), Some(rcf)) = (machine["dcf"].as_str(), machine["rcf"].as_str()) else {
+    let (dcf, rcf) = (machine["dcf"].as_str(), machine["rcf"].as_str());
+    if dcf.is_none() && rcf.is_none() {
         return Err(
             "server_setup_unknown: the server did not give the configuration of its machine, so the offset, the base and the board cannot be checked"
                 .into(),
         );
-    };
+    }
+    let (dcf, rcf) = (dcf.unwrap_or_default(), rcf.unwrap_or_default());
     let settings = |text: &str| {
         (!text.trim().is_empty())
             .then(|| crate::config::parse(text).and_then(|c| c.settings()))
@@ -195,7 +197,7 @@ pub fn check_setup(setup: &Setup, machine: &Value) -> Result<(), String> {
     let offset = found.as_ref().map_or((0.0, 0.0), |m| m.offset_mm);
     let base = found.as_ref().map_or(12.0, |m| m.base_mm);
     let board = found.as_ref().map_or(1.6, |m| m.board_mm);
-    let differs = |a: f64, b: f64| !((a - b).abs() < 0.005);
+    let differs = |a: f64, b: f64| (a - b).abs() >= 0.005 || (a - b).is_nan();
     let mut wrong = Vec::new();
     if differs(setup.offset_mm.0, offset.0) || differs(setup.offset_mm.1, offset.1) {
         wrong.push(format!(

@@ -438,8 +438,9 @@ fn a_table_that_is_not_flat_changes_the_depth_of_each_hole_and_nothing_else() {
     // where the table is 0.3 mm higher the drill goes less deep, where it is lower it goes deeper
     let g = machine().geometry;
     let steps = g.z_steps(0.3) as usize;
-    // the depth is the same into the board: a hole on a higher table is shallower by what the table is higher, and the next one makes it up again
-    assert_eq!(down(&[0.0, 0.3, 0.0]), flat);
+    // the depth is the same into the board: a hole on a higher table is shallower by what the table is higher, and the next one makes it up again.
+    // Before travelling to the higher hole the head also rises as much more, and comes down that much again
+    assert_eq!(down(&[0.0, 0.3, 0.0]), flat + steps);
     assert_eq!(down(&[0.3, 0.3, 0.3]) + steps, flat);
     assert_eq!(down(&[-0.3, -0.3, -0.3]), flat + steps);
 }

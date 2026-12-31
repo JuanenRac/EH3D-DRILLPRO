@@ -615,11 +615,12 @@ mod machine_file_tests {
         };
         save_connection(Some(&file), &c).unwrap();
         save_connection(Some(&file), &c).unwrap();
-        let names: Vec<String> = std::fs::read_dir(&dir)
+        let mut names: Vec<String> = std::fs::read_dir(&dir)
             .unwrap()
             .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
             .collect();
-        assert_eq!(names, ["machine.cfg"]);
+        names.sort();
+        assert_eq!(names, ["machine.cfg", "machine.cfg.BAK"]);
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;

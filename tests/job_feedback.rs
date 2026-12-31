@@ -157,7 +157,13 @@ fn the_board_is_measured_with_the_scale_of_the_holes() {
 #[test]
 fn the_plan_says_what_a_tool_is_really_drilled_with() {
     let dir = scratch("tools", &["DRILLPRO.DCF", "DRILLPRO.FMT"]);
-    std::fs::write(dir.join("DRILLPRO.DTD"), "04 0.5 1200 12000\n").unwrap();
+    let table = std::fs::read(testdata("DRILLPRO.DTD")).unwrap();
+    let table: String = table.iter().map(|&b| b as char).collect();
+    std::fs::write(
+        dir.join("DRILLPRO.DTD"),
+        table.replacen("04 0.5 1200 60000", "04 0.5 1200 12000", 1),
+    )
+    .unwrap();
     let mut a = App::new(Lang::En, &dir);
     a.load_file(&dir.join("TWO.NCD"));
     let plan = a.plan_report_with(false).unwrap().0.join("\n");

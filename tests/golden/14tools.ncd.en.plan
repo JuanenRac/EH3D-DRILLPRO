@@ -3,6 +3,7 @@ holes: 14
 tools: 14
 steps: 102
 left out: 0
+Not in the tool table; cautious values are used for tool 5, 11, 14
 Check before starting
 Holes: 14
 Tools: 14
