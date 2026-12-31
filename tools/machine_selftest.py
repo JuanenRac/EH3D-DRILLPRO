@@ -193,6 +193,9 @@ def implied_accel_mm_s2(fast_mm_min, start_mm_min, steps):
     return (v * v - v0 * v0) / (2.0 * d)
 
 
+STOPWATCH_ERROR_S = 0.2
+
+
 def accel_value_from_measure(distance_mm, seconds, fast_mm_min, start_mm_min, shipped_steps, shipped_accel):
     """From a move of distance_mm at full speed that took `seconds` (a ramp up and a ramp down): the measured acceleration (mm/s^2) and the DCF ACCELERATION value."""
     v = fast_mm_min / 60.0
@@ -348,6 +351,12 @@ def measure(rep, values, where, dcf_text, out_dir, ask=input, say=print):
         d = ask_float(ask, "Distance D in mm (about %.0f works):" % (fast / 60.0 * 4))
         t = ask_float(ask, "Average time in seconds:")
         a, value = accel_value_from_measure(d, t, fast, start, shipped_steps, shipped_accel)
+        # the ramps are what is left of the time after the run at full speed: when that is of the size of the error of a hand on a
+        # stopwatch the result is noise, and no value is proposed
+        ramps = t - d / (fast / 60.0)
+        if ramps < 4 * STOPWATCH_ERROR_S:
+            raise Fail("not measurable with a stopwatch: the ramps took %.2f s and the hand that times them is off by about %.1f s; the file keeps %g"
+                       % (ramps, STOPWATCH_ERROR_S, values[field]))
         proposal[field] = "%d" % max(1, round(value))
         return "measured %.0f mm/s2 -> ACCELERATION %.2f (proposed %s, the file has %g)" % (a, value, proposal[field], values[field])
 
