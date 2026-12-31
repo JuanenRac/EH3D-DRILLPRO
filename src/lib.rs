@@ -17,6 +17,7 @@ pub use eh3d_bungard_formats::config;
 pub mod i18n;
 pub mod input_guard;
 pub mod job;
+mod layers;
 pub mod progress;
 pub use eh3d_bungard_formats::ncd;
 /// The machine protocol library, re-exported under its old path.

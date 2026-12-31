@@ -12,6 +12,7 @@ use crate::drill_format::NumberFormat;
 use crate::eh3dfile::{self, Changed, Choice, ProjectJob};
 use crate::i18n::{str_width, Lang};
 use crate::job::{bounds_mm, sort_holes, travel_mm, Geometry, Sorting};
+use crate::layers::{Answer, LayerChoice, Source};
 use crate::ncd::{self, DrillFile};
 use crate::progress::Progress;
 use crate::protocol::connection::{ConnectionConfig, Kind as ConnectionKind};
@@ -168,9 +169,19 @@ pub struct App {
     pub(crate) config_builtin: bool,
     /// A file could not be read while another one stays loaded: the next start says so instead of running the old one.
     stale: bool,
+    /// The question of which drill layer to open, while it is asked.
+    choice: Option<LayerChoice>,
+    /// The layer the next load takes without asking: the one of the command line (no file) or the one already chosen for a file that is read again.
+    wanted: Option<(Option<PathBuf>, String)>,
+    /// The file a choice has just opened (or tried to), for the screens that have something to do after a load.
+    chosen: Option<PathBuf>,
+    /// The other drill layers of the job that is loaded: they are not drilled with it.
+    others: Vec<String>,
 }
 
 const MENU_BG: u8 = LIGHT_GRAY;
+/// The tools shown at once by the tool window of the menu screens.
+const TOOL_ROWS: usize = 15;
 const WIN_BG: u8 = CYAN;
 
 impl App {
@@ -242,6 +253,10 @@ impl App {
             changed: None,
             config_builtin,
             stale: false,
+            choice: None,
+            wanted: None,
+            chosen: None,
+            others: Vec::new(),
         };
         app.dir = crate::config::work_dir(data_dir, app.config.as_ref());
         app.refresh_entries();
@@ -313,29 +328,235 @@ impl App {
 
     fn load_plain(&mut self, path: &Path) {
         self.warning = None;
+        if matches!(self.wanted, Some((None, _))) {
+            self.wanted = None;
+            self.error = Some(format!(
+                "--layer: {} is not a project or an archive with drill layers",
+                path.display()
+            ));
+            return;
+        }
         match std::fs::read(path) {
             Ok(bytes) => {
                 // a drill file of its own takes the place of the layer of a project
                 if self.load_bytes(path, &bytes) {
                     self.project = None;
+                    self.others.clear();
                 }
             }
             Err(e) => self.error = Some(format!("{}: {e}", tr(self.lang, Text::ErrRead))),
         }
     }
 
+    /// The layer the load of `source` was told to take, when it was.
+    fn take_wanted(&mut self, source: &Path) -> Option<String> {
+        match self.wanted.take() {
+            Some((of, name)) if of.as_deref().is_none_or(|p| p == source) => Some(name),
+            _ => None,
+        }
+    }
+
+    /// Takes `name` (a path inside the job or the archive, or a file name) as the layer of the next load, which then asks nothing.
+    pub fn set_layer(&mut self, name: &str) {
+        self.wanted = Some((None, name.to_string()));
+    }
+
+    /// Whether the screen is asking which drill layer to open.
+    pub fn is_choosing_layer(&self) -> bool {
+        self.choice.is_some()
+    }
+
+    /// The other drill layers of the job that is loaded, which are not drilled with it.
+    pub fn other_layers(&self) -> &[String] {
+        &self.others
+    }
+
+    /// The drill files of a ZIP archive: the one of the command line is loaded, several are asked about. `false` when there is nothing to ask (a single file).
+    pub(crate) fn offer_archive_layers(&mut self, archive: &Path, names: &[String]) -> bool {
+        let wanted = self.take_wanted(archive);
+        if wanted.is_none() && names.len() < 2 {
+            return false;
+        }
+        match wanted {
+            Some(name) => {
+                let hits: Vec<&String> = names
+                    .iter()
+                    .filter(|n| **n == name || n.rsplit('/').next() == Some(name.as_str()))
+                    .collect();
+                match hits.as_slice() {
+                    [one] => self.open_archive_layer(archive, names, one),
+                    _ => {
+                        self.error = Some(format!(
+                            "--layer {name}: the archive has {}",
+                            names.join(", ")
+                        ));
+                        self.chosen = Some(archive.to_path_buf());
+                    }
+                }
+            }
+            None => {
+                self.error = None;
+                self.format_refused = false;
+                let listed = names.iter().map(|n| (n.clone(), n.clone())).collect();
+                self.choice = Some(LayerChoice::new(
+                    Source::Archive(archive.to_path_buf()),
+                    listed,
+                ));
+            }
+        }
+        true
+    }
+
+    fn open_archive_layer(&mut self, archive: &Path, names: &[String], name: &str) {
+        match crate::classic::extract_to_temp(archive, name) {
+            Ok(path) => {
+                self.load_file(&path);
+                if self.error.is_none() {
+                    self.others = names.iter().filter(|n| *n != name).cloned().collect();
+                    self.say_layers(names, name);
+                }
+                self.chosen = Some(path);
+            }
+            Err(why) => {
+                self.error = Some(why);
+                self.chosen = Some(archive.to_path_buf());
+            }
+        }
+    }
+
+    /// Says which layer of how many is open and which ones are left, before whatever else the load had to say.
+    fn say_layers(&mut self, names: &[String], open: &str) {
+        let at = names.iter().position(|n| n == open).unwrap_or(0) + 1;
+        let file = open.rsplit('/').next().unwrap_or(open);
+        let said = tr(self.lang, Text::LayerOpened)
+            .replacen("{}", &at.to_string(), 1)
+            .replacen("{}", &names.len().to_string(), 1)
+            .replacen("{}", file, 1);
+        let left = tr(self.lang, Text::LayerOthers).replace("{}", &self.others.join(", "));
+        self.warning =
+            crate::summary::join_warnings(Some(format!("{said}. {left}")), self.warning.take());
+    }
+
+    /// The answer to the question of the layer.
+    fn answer_layer(&mut self, answer: Answer) {
+        let name = match answer {
+            Answer::Waiting => return,
+            Answer::Cancelled => {
+                self.choice = None;
+                // the file of before stays: the next start says so instead of running it unasked
+                self.stale = self.loaded.is_some();
+                self.mode = Mode::Main;
+                return;
+            }
+            Answer::Chosen(name) => name,
+        };
+        let Some(choice) = self.choice.take() else {
+            return;
+        };
+        let source = match choice.source {
+            Source::Project(path) => {
+                self.wanted = Some((Some(path.clone()), name));
+                self.load_file(&path);
+                self.chosen = Some(path.clone());
+                path
+            }
+            Source::Archive(path) => {
+                let names: Vec<String> = eh3d_archive::Archive::open(&path)
+                    .map(|a| {
+                        a.entries
+                            .iter()
+                            .filter(|e| e.kind == eh3d_archive::Kind::Drill)
+                            .map(|e| e.name.clone())
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                self.open_archive_layer(&path, &names, &name);
+                self.chosen.clone().unwrap_or(path)
+            }
+        };
+        self.mode = if self.error.is_none() {
+            Mode::Vectors
+        } else {
+            Mode::Main
+        };
+        self.offer_drill_format(&source);
+    }
+
+    /// The file the last answer to the question of the layer opened, once.
+    pub(crate) fn take_chosen(&mut self) -> Option<PathBuf> {
+        self.chosen.take()
+    }
+
     fn load_project(&mut self, path: &Path) {
         self.warning = None;
-        match ProjectJob::open(&eh3dfile::KIT, path, "drill") {
+        let wanted = self.take_wanted(path);
+        let layers = match eh3dfile::drill_layers(path) {
+            Ok(layers) => layers,
+            Err(why) => {
+                self.error = Some(why);
+                return;
+            }
+        };
+        let rel = match wanted {
+            Some(name) => match layers.iter().find(|l| l.rel == name) {
+                Some(layer) => layer.rel.clone(),
+                None => match eh3dfile::choose(&layers, &name) {
+                    Ok(layer) => layer.rel.clone(),
+                    Err(why) => {
+                        self.error = Some(why);
+                        return;
+                    }
+                },
+            },
+            None if layers.len() > 1 => {
+                self.error = None;
+                let listed = layers
+                    .iter()
+                    .map(|l| {
+                        let file = l.file_name();
+                        let shown = if l.name == l.rel || l.name == file {
+                            l.rel.clone()
+                        } else {
+                            format!("{file}  ({})", l.name)
+                        };
+                        (l.rel.clone(), shown)
+                    })
+                    .collect();
+                self.asking = None;
+                self.changed = None;
+                self.choice = Some(LayerChoice::new(
+                    Source::Project(path.to_path_buf()),
+                    listed,
+                ));
+                return;
+            }
+            None => layers[0].rel.clone(),
+        };
+        match ProjectJob::open_at(&eh3dfile::KIT, path, "drill", Some(&rel)) {
             Ok(job) => {
                 // the plan names the layer, and the dialogs stay in the folder of the project
                 let shown = path.with_file_name(job.layer.file_name());
                 if self.load_bytes(&shown, &job.layer.bytes) {
-                    self.warning = crate::summary::join_warnings(
-                        Some(job.notice(self.lang.code())),
-                        self.warning.take(),
-                    );
+                    let names: Vec<String> = layers.iter().map(|l| l.rel.clone()).collect();
+                    self.others = names.iter().filter(|n| **n != rel).cloned().collect();
+                    if self.others.is_empty() {
+                        self.warning = crate::summary::join_warnings(
+                            Some(job.notice(self.lang.code())),
+                            self.warning.take(),
+                        );
+                    } else {
+                        self.say_layers(&names, &rel);
+                        if job.out_of_date {
+                            self.warning = crate::summary::join_warnings(
+                                Some(job.notice(self.lang.code())),
+                                self.warning.take(),
+                            );
+                        }
+                    }
                     self.project = Some(job);
+                } else if self.format_refused {
+                    // read again with the format the person chooses: the same layer
+                    self.wanted = Some((Some(path.to_path_buf()), rel));
                 }
             }
             Err(why) => self.error = Some(why),
@@ -397,6 +618,10 @@ impl App {
         match choice {
             Choice::Close => {}
             Choice::ReadAgain => {
+                // the layer that was open is read again, without asking
+                if let Some(job) = &self.project {
+                    self.wanted = Some((Some(changed.path().to_path_buf()), job.layer.rel.clone()));
+                }
                 self.load_project(changed.path());
                 // a project that cannot be read now is said, and the choice stays
                 if let Some(why) = self.error.clone() {
@@ -456,6 +681,9 @@ impl App {
         }
         if let Some(changed) = &self.changed {
             changed.render(s, self.lang);
+        }
+        if let Some(choice) = &self.choice {
+            choice.render(s, self.lang);
         }
     }
 
@@ -705,6 +933,10 @@ impl App {
         if self.asking.is_some() {
             return self.click_asking(col, row);
         }
+        if let Some(choice) = &mut self.choice {
+            let answer = choice.click(col, row);
+            return self.answer_layer(answer);
+        }
         if row != 0 || self.machine_job_running() {
             return;
         }
@@ -730,6 +962,10 @@ impl App {
                 self.mode = Mode::FileDialog;
             }
             Some(Mode::Running) => self.start(),
+            Some(Mode::Tools) => {
+                self.sel = 0;
+                self.mode = Mode::Tools;
+            }
             Some(Mode::Sort) => {
                 self.sel = self.sorting_index();
                 self.mode = Mode::Sort;
@@ -1327,6 +1563,11 @@ impl App {
             }
             return;
         }
+        if let Some(choice) = &mut self.choice {
+            let answer = choice.input(input);
+            self.answer_layer(answer);
+            return;
+        }
         if let Input::Alt(c) = input {
             if self.machine_job_running() {
                 return;
@@ -1414,6 +1655,14 @@ impl App {
                     .position(|c| *c == self.drill_format)
                     .unwrap_or(0);
                 self.mode = Mode::Format;
+            }
+            Mode::Tools if matches!(input, Input::PageUp | Input::PageDown) => {
+                let last = self.tools.len().saturating_sub(1) / TOOL_ROWS;
+                self.sel = if input == Input::PageUp {
+                    self.sel.min(last).saturating_sub(1)
+                } else {
+                    (self.sel + 1).min(last)
+                };
             }
             Mode::Vectors | Mode::Tools | Mode::Config => {
                 if matches!(input, Input::Esc | Input::Enter) {
@@ -1657,7 +1906,24 @@ impl App {
         for (cx, t) in cols {
             s.text(cx, y + 1, tr(self.lang, t), BLUE, WIN_BG);
         }
-        for (i, t) in self.tools.iter().take(h - 4).enumerate() {
+        let pages = self.tools.len().div_ceil(TOOL_ROWS).max(1);
+        let page = self.sel.min(pages - 1);
+        if pages > 1 {
+            s.text(
+                x + w - 14,
+                y + h - 1,
+                &format!("PgUp/PgDn {}/{pages}", page + 1),
+                BLACK,
+                WIN_BG,
+            );
+        }
+        for (i, t) in self
+            .tools
+            .iter()
+            .skip(page * TOOL_ROWS)
+            .take(TOOL_ROWS)
+            .enumerate()
+        {
             let r = y + 2 + i;
             s.text(x + 2, r, &format!("{:02}", t.number), BLACK, WIN_BG);
             s.text(

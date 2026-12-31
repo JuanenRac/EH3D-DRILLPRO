@@ -4,6 +4,18 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Before updating
+
+- A project (`.eh3d`) or a ZIP archive with more than one drill layer no longer opens the first one by itself: the screen asks, and `drillpro-plan FILE.eh3d` needs `--layer NAME`.
+
+### Added
+
+- **The drill layer is chosen:** when the job of a project or a ZIP archive has several, the classic and the menu screens ask which one to open, in the eight languages; `--layer NAME` answers it in `drillpro`, `drillpro-console` and `drillpro-plan`. The screen names the layer that is open and the ones left out, also when a job on a real machine ends.
+
+### Fixed
+
+- The tool window shows every tool of a file that uses more than fifteen, a page at a time (`PageUp` and `PageDown`), instead of only the first fifteen.
+
 ## [0.3.7] - Say how a job ended and keep within the limits
 
 ### Before updating

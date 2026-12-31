@@ -221,7 +221,10 @@ fn an_archive_with_two_drill_files_asks_which_one() {
     a.handle(Input::Down);
     a.handle(Input::Enter);
     let t = text(&a);
-    assert!(t.contains("SECOND.NCD") && !t.contains("FIRST.NCD"), "{t}");
+    assert!(
+        t.contains("SECOND.NCD") && t.contains("layer 2 of 2"),
+        "{t}"
+    );
 }
 
 #[test]
