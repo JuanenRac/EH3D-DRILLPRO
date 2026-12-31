@@ -121,6 +121,8 @@ pub struct ConnectionConfig {
     pub head_node: HeadNode,
     pub head_address: String,
     pub head_token: String,
+    /// The fingerprint of the certificate of a node whose `head_address` is written `https://` (`head_certificate`, see [`head_certificate_value`]). Empty: none saved.
+    pub head_certificate: String,
     pub head_camera: bool,
     /// The control unit reports "all three axes home" on RI: reference searches stop on it (see `Machine::set_home_signal`).
     pub home_signal: bool,
@@ -162,6 +164,7 @@ impl Default for ConnectionConfig {
             head_node: HeadNode::Off,
             head_address: String::new(),
             head_token: String::new(),
+            head_certificate: String::new(),
             head_camera: false,
             home_signal: true,
             xy_hz_limit: None,
@@ -173,6 +176,26 @@ impl Default for ConnectionConfig {
             sound_check_bad: crate::sound::SoundSetting::Off,
         }
     }
+}
+
+/// A value of `head_certificate` as it is kept: the SHA-256 fingerprint of a certificate (64 hexadecimal digits, with or without colons) as lowercase digits, a
+/// pairing code (`eh3d-pin:...`) as written, or nothing. `None` for anything else.
+pub fn head_certificate_value(text: &str) -> Option<String> {
+    let text = text.trim();
+    if text.is_empty() {
+        return Some(String::new());
+    }
+    if let Some(code) = text.strip_prefix("eh3d-pin:") {
+        // the key at the end is a SHA-256 in base64
+        let key = code.rsplit_once(':').map_or(code, |(_, key)| key);
+        return (key.len() == 44 && key.ends_with('=')).then(|| text.to_string());
+    }
+    let hex: String = text
+        .chars()
+        .filter(|c| *c != ':')
+        .map(|c| c.to_ascii_lowercase())
+        .collect();
+    (hex.len() == 64 && hex.chars().all(|c| c.is_ascii_hexdigit())).then_some(hex)
 }
 
 /// Reads the file's text. Blank lines and lines starting with `#` or `;` are ignored; an unknown key or value is an
@@ -283,6 +306,14 @@ pub fn parse(text: &str) -> Result<ConnectionConfig, String> {
             }
             "head_address" => c.head_address = value,
             "head_token" => c.head_token = value,
+            "head_certificate" => {
+                c.head_certificate = head_certificate_value(&value).ok_or_else(|| {
+                    format!(
+                        "line {}: head_certificate must be the SHA-256 fingerprint of the certificate of the node (64 hexadecimal digits)",
+                        n + 1
+                    )
+                })?
+            }
             "head_camera" => {
                 c.head_camera = matches!(
                     value.to_ascii_lowercase().as_str(),
@@ -459,6 +490,8 @@ impl ConnectionConfig {
             v.push(("head_node", self.head_node.name().to_string()));
             v.push(("head_address", self.head_address.clone()));
             v.push(("head_token", self.head_token.clone()));
+            // empty takes the line out of the file (see `update_machine_file`): a program that does not know the key refuses the whole file
+            v.push(("head_certificate", self.head_certificate.clone()));
             v.push((
                 "head_camera",
                 if self.head_camera { "on" } else { "off" }.to_string(),
@@ -469,8 +502,9 @@ impl ConnectionConfig {
 }
 
 /// The text of a machine file with the keys of `pairs` set: a line that has the key is rewritten, the other lines (the tuning of the machine, the
-/// comments) are left as they are, and a key that was not there is added at the end.
+/// comments) are left as they are, and a key that was not there is added at the end. An empty `head_certificate` is not written, and its line is taken out.
 pub fn update_machine_file(old: &str, pairs: &[(&str, String)]) -> String {
+    let absent = |i: usize| pairs[i].0 == "head_certificate" && pairs[i].1.is_empty();
     let mut done = vec![false; pairs.len()];
     let mut out = Vec::new();
     for line in old.lines() {
@@ -480,6 +514,7 @@ pub fn update_machine_file(old: &str, pairs: &[(&str, String)]) -> String {
             .flatten()
             .map(|(k, _)| k.trim().to_ascii_lowercase());
         match key.and_then(|k| pairs.iter().position(|(p, _)| *p == k)) {
+            Some(i) if absent(i) => done[i] = true,
             Some(i) if !done[i] => {
                 done[i] = true;
                 out.push(format!("{} = {}", pairs[i].0, pairs[i].1));
@@ -489,7 +524,7 @@ pub fn update_machine_file(old: &str, pairs: &[(&str, String)]) -> String {
         }
     }
     for (i, (k, v)) in pairs.iter().enumerate() {
-        if !done[i] {
+        if !done[i] && !absent(i) {
             out.push(format!("{k} = {v}"));
         }
     }
@@ -601,6 +636,35 @@ mod machine_file_tests {
             parse("head_node = server").unwrap().head_node,
             HeadNode::Server
         );
+    }
+
+    #[test]
+    fn the_certificate_of_the_head_node_is_read_written_and_taken_out_when_cleared() {
+        let digits = "0123456789abcdef".repeat(4);
+        let shown: String = digits
+            .to_ascii_uppercase()
+            .as_bytes()
+            .chunks(2)
+            .map(|pair| String::from_utf8_lossy(pair).into_owned())
+            .collect::<Vec<_>>()
+            .join(":");
+        let old = format!(
+            "head_node = direct\nhead_address = https://head.local\nhead_certificate = {shown}\n"
+        );
+        let mut c = parse(&old).unwrap();
+        assert_eq!(c.head_certificate, digits);
+        let text = update_machine_file("", &c.machine_file_pairs());
+        assert_eq!(parse(&text).unwrap().head_certificate, digits);
+        c.head_certificate.clear();
+        let cleared = update_machine_file(&old, &c.machine_file_pairs());
+        assert!(!cleared.contains("head_certificate"), "{cleared}");
+        assert!(!update_machine_file("", &c.machine_file_pairs()).contains("head_certificate"));
+        for wrong in ["abc", "zz", "eh3d-pin:short"] {
+            let why = parse(&format!("head_certificate = {wrong}")).unwrap_err();
+            assert!(why.contains("head_certificate must be"), "{why}");
+        }
+        let code = format!("eh3d-pin:{}=", "A".repeat(43));
+        assert_eq!(head_certificate_value(&code), Some(code.clone()));
     }
 
     #[test]

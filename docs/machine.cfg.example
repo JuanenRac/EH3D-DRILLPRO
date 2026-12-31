@@ -37,6 +37,16 @@ server_retries = 2
 # Look for the server on the local network (on or off).
 server_mdns = off
 
+# --- The node of the drill head (EH3D-NODE-BUNGARD-AUX: camera, measure of the table, spindle), used by the modern interface ----------
+# head_node: off, direct (the program asks the node) or server (the EH3D server asks it).
+# A node that answers only over HTTPS is written https://host, and head_certificate is the SHA-256 fingerprint of its certificate (the panel
+# of the node shows it). Nothing is sent to a node that shows another certificate.
+# head_node = direct
+# head_address = https://192.168.0.60
+# head_token = the-access-token-set-in-the-node
+# head_certificate = the-64-hexadecimal-digits-of-the-fingerprint
+# head_camera = off
+
 # The control unit reports "all three axes are on their switches" on the RI line. With it on, the reference run skips a search when
 # the machine is already home and fails if the line never rises; off, every search is sent in full and nothing is checked.
 home_signal = on
