@@ -138,7 +138,7 @@ fn the_head_rises_before_it_goes_to_a_higher_point_of_the_table() {
     let height_on_the_way = |lifts: &[f64]| {
         let (ended, unit) = run(Unit::default(), &job(lifts));
         assert_eq!(ended, Ok(()));
-        let first = shop().geometry.x_steps(12.5).abs();
+        let first = i64::from(shop().geometry.x_steps(12.5).abs());
         unit.heights
             .iter()
             .find(|(x, _)| x.abs() > first + 5)
