@@ -164,6 +164,23 @@ pub trait ClassicEngine {
     fn project_prompt_input(&mut self, _input: crate::app::Input) {}
     fn project_prompt_click(&mut self, _col: usize, _row: usize) {}
     fn render_project_prompt(&self, _screen: &mut crate::screen::Screen) {}
+    /// The drill files of an archive that was named on the command line: `true` when the engine takes them over (it asks which one, through the window of
+    /// [`ClassicEngine::project_prompt_open`], or loads the one it was told).
+    fn offer_archive(&mut self, _archive: &Path, _names: &[String]) -> bool {
+        false
+    }
+    /// The file the answer to the question of the drill layer opened, once.
+    fn take_chosen(&mut self) -> Option<PathBuf> {
+        None
+    }
+    /// The layer named on the command line, for the next load.
+    fn want_layer(&mut self, _name: &str) {
+        self.set_error("--layer is not used by this program".into());
+    }
+    /// The other layers of the job that is loaded, which the job leaves out.
+    fn other_layers(&self) -> &[String] {
+        &[]
+    }
     fn file_loaded(&self) -> bool;
     /// Name of the loaded file in capitals, as the original shows it.
     fn file_name(&self) -> Option<String>;
@@ -504,7 +521,23 @@ impl ClassicEngine for App {
     }
 
     fn project_prompt_open(&self) -> bool {
-        self.is_asking() || self.changed().is_some()
+        self.is_asking() || self.changed().is_some() || self.is_choosing_layer()
+    }
+
+    fn offer_archive(&mut self, archive: &Path, names: &[String]) -> bool {
+        self.offer_archive_layers(archive, names)
+    }
+
+    fn take_chosen(&mut self) -> Option<PathBuf> {
+        App::take_chosen(self)
+    }
+
+    fn want_layer(&mut self, name: &str) {
+        self.set_layer(name);
+    }
+
+    fn other_layers(&self) -> &[String] {
+        App::other_layers(self)
     }
 
     fn project_prompt_input(&mut self, input: crate::app::Input) {
@@ -587,7 +620,8 @@ impl ClassicEngine for App {
             .as_ref()
             .map(|l| l.file.tools.clone())
             .unwrap_or_default();
-        (0..15)
+        // fifteen places to a page of the tool window, and as many pages as the tools of the file need
+        (0..used.len().max(1).next_multiple_of(15))
             .map(|i| {
                 let name = used.get(i).copied();
                 let tool = name.and_then(|n| self.tools.iter().find(|t| t.number == n));
