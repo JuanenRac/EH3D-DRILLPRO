@@ -9,6 +9,7 @@ All notable changes to this project are documented here.
 - A project (`.eh3d`) or a ZIP archive with more than one drill layer no longer opens the first one by itself: the screen asks, and `drillpro-plan FILE.eh3d` needs `--layer NAME`.
 - A machine file with `server_tls_pin` is also refused by older versions (an unknown setting): update the programs that share the file together.
 - A machine file with `head_certificate` is refused by versions of DRILLPRO, ROUTEPRO and the modern interface older than this one (an unknown setting): update them together.
+- A machine file whose head_camera is not on or off is now refused; it was read as off.
 
 ### Changed
 
@@ -26,6 +27,16 @@ All notable changes to this project are documented here.
 ### Fixed
 
 - The tool window shows every tool of a file that uses more than fifteen, a page at a time (`PageUp` and `PageDown`), instead of only the first fifteen.
+- Closing or reopening the Offset Teach window no longer cuts the way home that had just been asked for: a new hand session waits for the one before to finish before it opens the link.
+- The bench tools of the protocol send nothing after a handshake that failed, the travel test keeps to the length of each axis and bounds its correction, and the node probe reads the token from EH3D_NODE_TOKEN instead of the command line.
+- The Parameter window changes nothing when the connection it holds cannot be saved, and the connection window opened again keeps what had been chosen in it.
+- A kept drill number format that cannot be read is said at start instead of being taken as none, and it is written through a temporary file.
+- The record of a job holds the size and hash of what was loaded, also for a layer of a project, not of the file as it is on disk when the job starts.
+- The files taken out of a job archive are removed when the program closes.
+- The machine file is read with a byte order mark or a comment after a value, and an address taken away while another connection is chosen is emptied in the file.
+- drillpro-console does --machine in the menu screens and --machines and --server-status, and refuses the picture options it cannot do; the help of drillpro-plan names the current folder as the default.
+- The Italian text for no sorting was in Spanish.
+- test.sh, test.bat and the documented checks build the console and the window, as the CI does.
 
 ## [0.3.7] - Say how a job ended and keep within the limits
 

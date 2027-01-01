@@ -800,6 +800,8 @@ pub struct TeachSession {
     tx: std::sync::mpsc::Sender<TeachCmd>,
     /// The moves asked for that have not ended.
     pending: Arc<AtomicUsize>,
+    /// [`TeachSession::end`] was asked for: the head is on its way home.
+    ending: AtomicBool,
     handle: Option<JoinHandle<()>>,
 }
 
@@ -825,6 +827,24 @@ impl TeachSession {
         reach_mm: (f64, f64),
         at_mm: (f64, f64),
     ) -> Self {
+        Self::start_after(None, link, config, jm, reach_mm, at_mm)
+    }
+
+    /// [`TeachSession::start_with_link`] that takes over from `previous`. A previous session that was ended is left to finish its way home, and one that
+    /// was not is stopped; the link is opened only once it is over, because it holds the port until then. A stop of this session stops that one too.
+    pub fn start_after(
+        previous: Option<TeachSession>,
+        link: Option<Box<dyn crate::protocol::Transport + Send>>,
+        config: ConnectionConfig,
+        jm: JobMachine,
+        reach_mm: (f64, f64),
+        at_mm: (f64, f64),
+    ) -> Self {
+        if let Some(p) = &previous {
+            if !p.ending.load(Ordering::SeqCst) {
+                p.cancel_now();
+            }
+        }
         let state = Arc::new(Mutex::new(TeachState::Homing));
         let cancel = Arc::new(AtomicBool::new(false));
         let (tx, rx) = std::sync::mpsc::channel::<TeachCmd>();
@@ -843,6 +863,15 @@ impl TeachSession {
                     return Err(
                         "the Offset window does not move a machine through the server".into(),
                     );
+                }
+                if let Some(previous) = previous {
+                    while !previous.is_over() {
+                        if cn.load(Ordering::SeqCst) {
+                            // dropped on the way out, which stops it
+                            return Ok(());
+                        }
+                        thread::sleep(Duration::from_millis(20));
+                    }
                 }
                 let link = match link {
                     Some(link) => link,
@@ -948,6 +977,7 @@ impl TeachSession {
             cancel,
             tx,
             pending,
+            ending: AtomicBool::new(false),
             handle: Some(handle),
         }
     }
@@ -994,20 +1024,77 @@ impl TeachSession {
 
     /// Z up, home again and drivers off; returns at once.
     pub fn end(&self) {
+        self.ending.store(true, Ordering::SeqCst);
         let _ = self.tx.send(TeachCmd::End);
+    }
+
+    /// The session has let go of the machine.
+    fn is_over(&self) -> bool {
+        matches!(self.state(), TeachState::Finished | TeachState::Failed(_))
+    }
+
+    fn cancel_now(&self) {
+        self.cancel.store(true, Ordering::SeqCst);
+        let _ = self.tx.send(TeachCmd::Cancel);
     }
 }
 
 impl Drop for TeachSession {
     fn drop(&mut self) {
-        // a session that is dropped without the end stops the machine; one that ended is left to finish its way home
-        self.cancel.store(true, Ordering::SeqCst);
-        let _ = self.tx.send(TeachCmd::Cancel);
+        // a session dropped before it is over stops the machine, on its way home too: whoever wants it to get there hands it to `start_after`
+        let over = self.is_over();
+        if !over {
+            self.cancel_now();
+        }
         if let Some(h) = self.handle.take() {
-            if matches!(self.state(), TeachState::Finished | TeachState::Failed(_)) {
+            if over {
                 let _ = h.join();
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod takeover_tests {
+    use super::*;
+
+    #[test]
+    fn a_session_opened_while_the_last_one_goes_home_lets_it_get_there() {
+        let config = ConnectionConfig {
+            home_signal: false,
+            ..ConnectionConfig::default()
+        };
+        let machine = || {
+            crate::job::job_machine(
+                None,
+                crate::protocol::motion::Geometry::default(),
+                &ConnectionConfig::default(),
+                1.6,
+            )
+        };
+        let wait = |s: &TeachSession| {
+            let t0 = std::time::Instant::now();
+            while s.state() != TeachState::Ready {
+                assert!(t0.elapsed() < Duration::from_secs(120), "{:?}", s.state());
+                thread::sleep(Duration::from_millis(20));
+            }
+        };
+        let first = TeachSession::start(config.clone(), machine());
+        wait(&first);
+        first.jog(5.0, 5.0, 0.5);
+        first.end();
+        let (state, cancelled) = (first.state.clone(), first.cancel.clone());
+        let second = TeachSession::start_after(
+            Some(first),
+            None,
+            config,
+            machine(),
+            (100.0, 100.0),
+            (0.0, 0.0),
+        );
+        wait(&second);
+        assert_eq!(*state.lock().unwrap(), TeachState::Finished);
+        assert!(!cancelled.load(Ordering::SeqCst), "the way home was cut");
     }
 }
 

@@ -38,7 +38,11 @@ fn main() {
         eprintln!("cannot open {port}: {e}");
         std::process::exit(1);
     });
-    println!("handshake: {:?}", connect(&mut t));
+    // without the answer of the control unit the port may be another device: nothing is sent to it
+    if let Err(e) = connect(&mut t) {
+        eprintln!("handshake failed: {e:?}");
+        std::process::exit(1);
+    }
     let mut watcher = t.rx_reader().expect("second handle");
     let done = Arc::new(AtomicBool::new(false));
     let flag = done.clone();

@@ -55,7 +55,7 @@ translations! { CText, ctr, ALL_CTEXTS;
     PUnit1 => ["1/1  mil", "1/1  mil", "1/1  mil", "1/1  mil", "1/1  mil", "1/1  mil", "1/1  mil", "1/1  mil"],
     PUnit0025 => ["0.025 mm", "0.025 mm", "0.025 mm", "0.025 mm", "0.025 mm", "0.025 mm", "0.025 mm", "0.025 mm"],
     PUnit001 => ["0.010 mm", "0.010 mm", "0.010 mm", "0.010 mm", "0.010 mm", "0.010 mm", "0.010 mm", "0.010 mm"],
-    PSortNone => ["None", "Ninguno", "Ninguno", "Keine", "Aucun", "Nenhum", "无", "なし"],
+    PSortNone => ["None", "Ninguno", "Nessuno", "Keine", "Aucun", "Nenhum", "无", "なし"],
     PSortX => ["X first", "X antes", "X prima", "X zuerst", "X d'abord", "X antes", "先X", "X先"],
     PSortY => ["Y first", "Y antes", "Y prima", "Y zuerst", "Y d'abord", "Y antes", "先Y", "Y先"],
     PSortSpecial => ["Special", "Especial", "Speciale", "Spezial", "Spécial", "Especial", "特殊", "特殊"],
@@ -217,4 +217,16 @@ translations! { CText, ctr, ALL_CTEXTS;
     QInterrupted =>["INTERRUPTED", "INTERRUMPIDO", "INTERROTTO", "UNTERBROCHEN", "INTERROMPU", "INTERROMPIDO", "已中断", "中断されました"],
     QWhatNext => ["What next?", "¿Y ahora qué?", "Come proseguire?", "Wie weiter?", "Et ensuite ?", "E agora?", "下一步？", "どうしますか？"],
     BCont => ["~C~ont.", "~C~ont.", "~C~ont.", "~W~eiter", "~C~ont.", "~C~ont.", "继续(~C~)", "続行(~C~)"],
+}
+
+#[cfg(test)]
+mod italian_tests {
+    use super::{ctr, CText};
+    use crate::i18n::Lang;
+
+    #[test]
+    fn no_sorting_is_said_in_italian_and_not_in_spanish() {
+        assert_eq!(ctr(Lang::It, CText::PSortNone), "Nessuno");
+        assert_eq!(ctr(Lang::Es, CText::PSortNone), "Ninguno");
+    }
 }

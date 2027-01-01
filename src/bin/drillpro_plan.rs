@@ -7,7 +7,7 @@
 //!
 //! Usage: `drillpro-plan FILE.NCD [--data DIR] [--lang en|es|it|de|fr|pt|zh|ja] [--sort none|x|y|special] [--from N] [--to N] [--skip-tool T]... [--skip-duplicates] [--per-tool] [--check]`
 //!
-//! `DIR` is the folder of `DRILLPRO.DCF` and `DRILLPRO.DTD` (the folder of the program by default). The lines are the same for the same files: the holes, the tools, the steps of the
+//! `DIR` is the folder of `DRILLPRO.DCF` and `DRILLPRO.DTD` (the current folder by default). The lines are the same for the same files: the holes, the tools, the steps of the
 //! plan, how far each axis goes, the time, the checks of the work and the verdict of the dry run against the course of the machine file. `--sort` orders the holes of each tool,
 //! `--from` and `--to` take the vectors of the file from one to the other (counted from 1), `--skip-tool` switches a tool off (it may be given several times), `--skip-duplicates` leaves
 //! out a hole that repeats the place of an earlier hole of the same tool, `--per-tool` adds a line for each tool (its holes and the travel of the drill) and `--check` ends with the

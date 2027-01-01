@@ -69,6 +69,8 @@ pub(crate) enum Mode {
 pub(crate) struct Loaded {
     pub(crate) path: PathBuf,
     pub(crate) file: DrillFile,
+    /// The size and hash of the bytes it was read from, for the record of a job.
+    pub(crate) content: String,
 }
 
 pub(crate) struct Entry {
@@ -177,6 +179,8 @@ pub struct App {
     chosen: Option<PathBuf>,
     /// The other drill layers of the job that is loaded: they are not drilled with it.
     others: Vec<String>,
+    /// Where the layers taken out of a job archive are written.
+    zips: crate::classic::Extracts,
 }
 
 const MENU_BG: u8 = LIGHT_GRAY;
@@ -218,7 +222,13 @@ impl App {
                 config::SortMode::Special => Sorting::Special,
             });
         let board_mm = settings.as_ref().map_or(1.0, |m| m.board_mm);
+        // a number format that is kept and cannot be read is said, not taken for "none chosen" in silence
+        let (drill_format, format_problem) = match crate::drill_format::load(data_dir) {
+            Ok(chosen) => (chosen, None),
+            Err(why) => (None, Some(format!("{}: {why}", crate::drill_format::FILE))),
+        };
         let mut app = App {
+            zips: crate::classic::Extracts::new(),
             project: None,
             lang,
             mode: Mode::Main,
@@ -226,12 +236,12 @@ impl App {
             entries: Vec::new(),
             sel: 0,
             loaded: None,
-            error: None,
+            error: format_problem,
             warning: None,
             tools_found: tool_text.is_some(),
             tools: tool_text.as_deref().map(tools::parse).unwrap_or_default(),
             data_dir: data_dir.to_path_buf(),
-            drill_format: crate::drill_format::load(data_dir).unwrap_or(None),
+            drill_format,
             format_refused: false,
             format_path: None,
             config_text,
@@ -408,7 +418,7 @@ impl App {
     }
 
     fn open_archive_layer(&mut self, archive: &Path, names: &[String], name: &str) {
-        match crate::classic::extract_to_temp(archive, name) {
+        match self.zips.take(archive, name) {
             Ok(path) => {
                 self.load_file(&path);
                 if self.error.is_none() {
@@ -839,6 +849,7 @@ impl App {
                 self.loaded = Some(Loaded {
                     path: path.to_path_buf(),
                     file,
+                    content: crate::runlog::content_of(bytes),
                 });
                 return true;
             }
@@ -1360,7 +1371,8 @@ impl App {
                     items: items.len(),
                     estimate_s: progress.total_seconds(),
                 },
-            );
+            )
+            .map(|r| r.with_content(&l.content));
             (
                 true,
                 Some(RealRun::start_job(

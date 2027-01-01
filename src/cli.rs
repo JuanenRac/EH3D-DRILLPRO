@@ -151,6 +151,13 @@ pub fn check_args(args: &[String]) -> Check {
     Check::Run
 }
 
+/// The first option of `args` that only a program with a window can do (a picture of it and what is played for it).
+pub fn window_option(args: &[String]) -> Option<&str> {
+    args.iter()
+        .map(String::as_str)
+        .find(|a| matches!(*a, "--shot" | "--keys" | "--point" | "--wait"))
+}
+
 /// Answers `--help` with `usage` and ends with 0, and ends with 2 after saying what is wrong with the command line; otherwise returns.
 pub fn guard(usage: &str) {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -406,5 +413,20 @@ fullscreen = 1"
             )
             .fullscreen
         );
+    }
+}
+
+#[cfg(test)]
+mod window_option_tests {
+    use super::window_option;
+
+    #[test]
+    fn a_picture_option_is_named_for_the_program_without_a_window() {
+        let args = |list: &[&str]| list.iter().map(ToString::to_string).collect::<Vec<_>>();
+        assert_eq!(
+            window_option(&args(&["a.ncd", "--shot", "a.png"])),
+            Some("--shot")
+        );
+        assert_eq!(window_option(&args(&["--modern", "--machine", "b1"])), None);
     }
 }

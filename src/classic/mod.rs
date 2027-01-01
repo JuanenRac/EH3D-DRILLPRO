@@ -263,11 +263,13 @@ struct Hit {
     act: Act,
 }
 
-pub(crate) use dialogs::{extract_to_temp, Dialog};
+pub(crate) use dialogs::{Dialog, Extracts};
 
 pub struct ClassicApp<E: ClassicEngine = App> {
     pub engine: E,
     pub form: Form,
+    /// Where the files of a job archive are taken out.
+    zips: Extracts,
     focus: Option<Field>,
     /// The button that Enter presses: Load, and Start once a file is loaded.
     button: Button,
@@ -312,6 +314,7 @@ impl<E: ClassicEngine> ClassicApp<E> {
             .map(|m| m.serial_number.clone())
             .unwrap_or_default();
         ClassicApp {
+            zips: Extracts::new(),
             engine,
             form,
             focus: None,

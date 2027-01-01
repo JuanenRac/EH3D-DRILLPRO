@@ -116,6 +116,7 @@ fn the_job_stops_at_the_spindle_and_at_each_tool_change_until_the_operator_answe
         }
     }
     assert!(!text(&a).contains("Attention!"));
+    assert_eq!(a.engine.done(), 4, "every hole of the job is drilled");
 }
 
 #[test]

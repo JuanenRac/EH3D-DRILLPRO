@@ -12,4 +12,5 @@ fi
 # PRETTY_RUN_END
 cd "$(dirname "$0")" || exit 1
 # the workspace: the program and the protocol crate
-cargo test --workspace
+cargo test --workspace --features console || exit 1
+cargo test --workspace --features gui
