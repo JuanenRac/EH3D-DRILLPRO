@@ -525,8 +525,8 @@ pub fn hole_end_indexes(items: &[crate::protocol::job::Item]) -> Vec<usize> {
     ends
 }
 
-/// Copies of the board in a panel: `columns` by `rows`, each `pitch_mm` from the next (the board less the spacing, as the
-/// original's count of copies works out).
+/// Copies of the board in a panel: `columns` by `rows`, each `pitch_mm` from the next (the step of the Panelization
+/// dialog: the distance from one copy to the next).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Panel {
     pub columns: u32,
