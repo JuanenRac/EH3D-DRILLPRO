@@ -6,10 +6,12 @@ All notable changes to this project are documented here.
 
 ### Before updating
 
+- A machine file with `server_tls_pin` is also refused by older versions (an unknown setting): update the programs that share the file together.
 - A machine file with `head_certificate` is refused by versions of DRILLPRO, ROUTEPRO and the modern interface older than this one (an unknown setting): update them together.
 
 ### Added
 
+- **The certificate of an HTTPS server in the machine file:** `server_tls_pin` holds the SHA-256 fingerprint of the certificate of a server written `https://` in `server_address` and is passed to the client of the server; until now such an address could not be used. A value that is not a fingerprint is refused. Not tried against a server.
 - **The certificate of the node of the drill head in the machine file:** `head_certificate` holds the SHA-256 fingerprint of the certificate of a node written `https://` in `head_address`; a wrong value is refused, and clearing it takes the line out of the file. Not tried on a board.
 
 ## [0.3.7] - Say how a job ended and keep within the limits

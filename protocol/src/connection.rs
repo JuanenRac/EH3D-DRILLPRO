@@ -22,6 +22,7 @@
 //! xy_hz_limit = 1800      # optional: the most steps per second the X and Y motors keep up with
 //! z_hz_limit = 400        # optional: the same for Z (its motor carries the spindle)
 //! server_max_answer_mib = 8  # the most MiB read from one answer of the server (1 to 256)
+//! server_tls_pin =          # with an https:// server_address: the SHA-256 fingerprint of the certificate of the server (several: commas)
 //! server_timeout_s = 15     # how long one try of a request to the server may take (1 to 120)
 //! server_retries = 2        # how many more tries after a failure of the network (0 to 5); a request that sends a job is never repeated
 //! server_mdns = off         # look for the server on the local network (on | off)
@@ -108,6 +109,9 @@ pub struct ConnectionConfig {
     pub server_address: String,
     pub server_token: String,
     pub server_machine: String,
+    /// The pinned certificates of a server whose `server_address` is `https://` (`server_tls_pin`): fingerprints or pairing codes separated by commas, as the
+    /// client of the server reads them. Empty: none saved, and nothing is sent over TLS.
+    pub server_tls_pin: String,
     /// The most MiB of an answer of the server that are read (`server_max_answer_mib`, 8 by default, from 1 to 256).
     pub server_max_answer_mib: u64,
     /// How long one try of a request to the server may take (`server_timeout_s`, 15 by default, from 1 to 120 seconds).
@@ -157,6 +161,7 @@ impl Default for ConnectionConfig {
             server_address: String::new(),
             server_token: String::new(),
             server_machine: String::new(),
+            server_tls_pin: String::new(),
             server_max_answer_mib: DEFAULT_MAX_ANSWER_MIB,
             server_timeout_s: DEFAULT_SERVER_TIMEOUT_S,
             server_retries: DEFAULT_SERVER_RETRIES,
@@ -246,6 +251,20 @@ pub fn parse(text: &str) -> Result<ConnectionConfig, String> {
             "server_address" => c.server_address = value,
             "server_token" => c.server_token = value,
             "server_machine" => c.server_machine = value,
+            "server_tls_pin" => {
+                let whole = value
+                    .split(',')
+                    .map(str::trim)
+                    .filter(|part| !part.is_empty())
+                    .all(|part| head_certificate_value(part).is_some());
+                if !whole {
+                    return Err(format!(
+                        "line {}: server_tls_pin must be SHA-256 fingerprints of certificates (64 hexadecimal digits), separated by commas",
+                        n + 1
+                    ));
+                }
+                c.server_tls_pin = value;
+            }
             "server_max_answer_mib" => {
                 c.server_max_answer_mib = match value.parse::<u64>() {
                     Ok(v) if (1..=256).contains(&v) => v,
@@ -485,6 +504,10 @@ impl ConnectionConfig {
             v.push(("server_address", self.server_address.clone()));
             v.push(("server_token", self.server_token.clone()));
             v.push(("server_machine", self.server_machine.clone()));
+            // a line a person wrote is kept: the programs never clear it
+            if !self.server_tls_pin.is_empty() {
+                v.push(("server_tls_pin", self.server_tls_pin.clone()));
+            }
         }
         if self.head_node != HeadNode::Off || !self.head_address.is_empty() {
             v.push(("head_node", self.head_node.name().to_string()));
