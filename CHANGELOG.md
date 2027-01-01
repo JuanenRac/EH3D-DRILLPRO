@@ -7,10 +7,14 @@ All notable changes to this project are documented here.
 ### Before updating
 
 - A project (`.eh3d`) or a ZIP archive with more than one drill layer no longer opens the first one by itself: the screen asks, and `drillpro-plan FILE.eh3d` needs `--layer NAME`.
+- A machine file with `server_tls_pin` is also refused by older versions (an unknown setting): update the programs that share the file together.
+- A machine file with `head_certificate` is refused by versions of DRILLPRO, ROUTEPRO and the modern interface older than this one (an unknown setting): update them together.
 
 ### Added
 
 - **The drill layer is chosen:** when the job of a project or a ZIP archive has several, the classic and the menu screens ask which one to open, in the eight languages; `--layer NAME` answers it in `drillpro`, `drillpro-console` and `drillpro-plan`. The screen names the layer that is open and the ones left out, also when a job on a real machine ends.
+- **The certificate of an HTTPS server in the machine file:** `server_tls_pin` holds the SHA-256 fingerprint of the certificate of a server written `https://` in `server_address` and is passed to the client of the server; until now such an address could not be used. A value that is not a fingerprint is refused. Not tried against a server.
+- **The certificate of the node of the drill head in the machine file:** `head_certificate` holds the SHA-256 fingerprint of the certificate of a node written `https://` in `head_address`; a wrong value is refused, and clearing it takes the line out of the file. Not tried on a board.
 
 ### Fixed
 

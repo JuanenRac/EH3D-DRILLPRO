@@ -29,6 +29,8 @@ pub struct Client {
     pub retries: u32,
     pub mdns: bool,
     pub max_answer_mib: u64,
+    /// The pinned certificates of an `https://` server (`server_tls_pin`).
+    pub tls_pin: String,
 }
 
 impl Client {
@@ -41,6 +43,7 @@ impl Client {
             retries: config.server_retries,
             mdns: config.server_mdns,
             max_answer_mib: config.server_max_answer_mib,
+            tls_pin: config.server_tls_pin.clone(),
         }
     }
 
@@ -54,6 +57,7 @@ impl Client {
             retries: self.retries,
             mdns: self.mdns,
             max_answer_mib: self.max_answer_mib,
+            tls_pin: self.tls_pin.clone(),
         }
     }
 
@@ -294,6 +298,7 @@ mod tests {
             retries: 0,
             mdns: false,
             max_answer_mib: 8,
+            tls_pin: String::new(),
         }
     }
 
@@ -442,6 +447,22 @@ mod tests {
             (40, 4, true)
         );
         assert_eq!(settings.server_address, "10.0.0.5:18200");
+    }
+
+    #[test]
+    fn the_certificate_of_an_https_server_comes_from_the_machine_file() {
+        let pin = "ab".repeat(32);
+        let config = crate::protocol::connection::parse(&format!(
+            "server_address = https://10.0.0.5:18200\nserver_tls_pin = {pin}\n"
+        ))
+        .unwrap();
+        let settings = Client::new(&config).link().settings().unwrap();
+        assert_eq!(settings.server_tls_pin, vec![pin.clone()]);
+        assert!(config
+            .machine_file_pairs()
+            .contains(&("server_tls_pin", pin)));
+        let why = crate::protocol::connection::parse("server_tls_pin = word").unwrap_err();
+        assert!(why.contains("server_tls_pin must be"), "{why}");
     }
 
     #[test]
