@@ -504,6 +504,53 @@ pub fn run_paced_with<T: Transport>(
     Ok(())
 }
 
+/// [`run_paced_with`] written a slice of `slice_ms` of motion at a time, so that a stop is heard while the move goes out: `stop` is
+/// asked before each slice, and no more than about two slices are ever queued on the line. The bytes are the same as in one piece.
+/// `Ok(false)` means stopped: the rest is not sent.
+pub fn run_paced_unless<T: Transport>(
+    t: &mut T,
+    steps: &[Step],
+    ahead: f64,
+    keep_direction: bool,
+    slice_ms: u32,
+    stop: &mut dyn FnMut() -> bool,
+) -> io::Result<bool> {
+    let stream = paced_stream_with(steps, keep_direction);
+    let slice = ((f64::from(slice_ms) * 1000.0 / BYTE_TIME_US) as usize).max(1);
+    let lead = slice as f64 * BYTE_TIME_US;
+    let started = std::time::Instant::now();
+    // what has gone out is told by the clock of the computer, or by the waits of a link that keeps its own (a simulator)
+    let mut slept = 0.0f64;
+    let gone = |slept: f64| (started.elapsed().as_micros() as f64).max(slept);
+    let mut written = 0usize;
+    for chunk in stream.chunks(slice) {
+        let over = written as f64 * BYTE_TIME_US - gone(slept) - lead;
+        if over > 0.0 {
+            t.sleep_us(over as u64);
+            slept += over;
+        }
+        if stop() {
+            return Ok(false);
+        }
+        t.write_bytes(chunk)?;
+        written += chunk.len();
+    }
+    // the end of the move is waited for in slices too
+    let end = stream.len() as f64 * BYTE_TIME_US * (1.0 - ahead.clamp(0.0, 0.95));
+    loop {
+        let left = end - gone(slept);
+        if left <= 0.0 {
+            return Ok(true);
+        }
+        if stop() {
+            return Ok(false);
+        }
+        let piece = left.min(lead);
+        t.sleep_us(piece as u64);
+        slept += piece;
+    }
+}
+
 /// Sends a planned move through the transport, honouring the delays.
 pub fn run_steps<T: Transport>(t: &mut T, steps: &[Step]) -> io::Result<()> {
     for s in steps {

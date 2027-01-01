@@ -10,12 +10,15 @@ use std::cell::{Cell, RefCell};
 use std::io;
 use std::rc::Rc;
 
-use eh3d_drillpro_protocol::bits::{Z_NEG, Z_POS};
+use eh3d_drillpro_protocol::bits::{X_POS, Z_NEG, Z_POS};
 use eh3d_drillpro_protocol::execute::{run_items, Hooks, Outcome};
 use eh3d_drillpro_protocol::job::{Item, Pause};
 use eh3d_drillpro_protocol::latches::{Latches, Op, A_SPINDLE_RUN, B_SPINDLE_BRAKE};
 use eh3d_drillpro_protocol::safety::{Machine, Verified};
-use eh3d_drillpro_protocol::{ModemStatus, Pacing, Simulator, Step, Transport};
+use eh3d_drillpro_protocol::tuning::Tuning;
+use eh3d_drillpro_protocol::{
+    paced_stream_with, ModemStatus, Pacing, Simulator, Step, Transport, BYTE_TIME_US,
+};
 
 /// The most that may pass between the stop being asked and the job giving up, in microseconds.
 const LIMIT_US: u64 = 150_000;
@@ -166,6 +169,81 @@ fn the_braking_of_the_spindle_is_not_cut_short() {
     assert!(r.took_us >= 1_000_000, "{}", r.took_us);
     assert!(r.sent.contains(&release), "the brake is released");
     assert!(!r.sent.contains(&Z_POS));
+}
+
+/// 6000 steps of X at 1000 steps per second: six seconds of motion.
+fn long_cut() -> Vec<Step> {
+    vec![
+        Step {
+            byte: X_POS,
+            delay_us: 1000.0
+        };
+        6000
+    ]
+}
+
+/// A stream sent in `stream_stop_ms` slices (0: as one piece) and stopped after `stop_after_us`: the outcome and the movement bytes.
+fn stream_run(item: Item, stream_stop_ms: u32, stop_after_us: u64) -> (Outcome, Vec<u8>) {
+    let clock = Rc::new(Cell::new(0));
+    let sent = Rc::new(RefCell::new(Vec::new()));
+    let mut m = Machine::new(Timed {
+        sim: Simulator::default(),
+        clock: clock.clone(),
+        sent: sent.clone(),
+    });
+    m.set_pacing(Pacing::StreamKeepDir);
+    m.set_tuning(Tuning {
+        stream_stop_ms,
+        ..Tuning::default()
+    });
+    m.connect().unwrap();
+    m.arm(Verified::all()).unwrap();
+    sent.borrow_mut().clear();
+    let mut operator = StopAt {
+        clock: clock.clone(),
+        at: clock.get().saturating_add(stop_after_us),
+    };
+    let outcome = run_items(&mut m, &[item], &mut operator).unwrap();
+    // the latch bytes of the stop are not movement
+    let moved = sent
+        .borrow()
+        .iter()
+        .copied()
+        .filter(|b| b & 0x80 == 0)
+        .collect();
+    (outcome, moved)
+}
+
+/// The time the line takes to send these bytes: what the machine goes on moving for.
+fn line_us(bytes: &[u8]) -> f64 {
+    bytes.len() as f64 * BYTE_TIME_US
+}
+
+#[test]
+fn a_cut_sent_as_a_stream_in_slices_stops_within_two_slices() {
+    for item in [Item::Steps(long_cut()), Item::Seek(long_cut())] {
+        let (outcome, moved) = stream_run(item, 100, 500_000);
+        assert_eq!(outcome, Outcome::Cancelled);
+        assert!(
+            line_us(&moved) <= 500_000.0 + 220_000.0,
+            "{}",
+            line_us(&moved)
+        );
+    }
+}
+
+#[test]
+fn a_cut_in_slices_that_is_not_stopped_sends_the_same_stream() {
+    let (outcome, moved) = stream_run(Item::Steps(long_cut()), 100, u64::MAX / 2);
+    assert_eq!(outcome, Outcome::Completed);
+    assert_eq!(moved, paced_stream_with(&long_cut(), true));
+}
+
+#[test]
+fn without_slices_the_piece_handed_over_still_runs_to_its_end() {
+    let (outcome, moved) = stream_run(Item::Steps(long_cut()), 0, 500_000);
+    assert_eq!(outcome, Outcome::Cancelled);
+    assert!(line_us(&moved) >= 1_400_000.0, "{}", line_us(&moved));
 }
 
 #[test]

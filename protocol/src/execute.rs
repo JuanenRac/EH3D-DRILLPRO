@@ -9,7 +9,8 @@
 //! A cancel, an error or a refused dialog stops the machine at once ([`Machine::emergency_stop`]: the queue far from here is
 //! emptied and the stepper drivers are switched off). Long moves, the searches towards the switches included, are cut into
 //! pieces; a move that goes out byte by byte (the Z axis, on any connection) and the waits of the spindle also ask every tenth of a
-//! second or less. A piece already handed over as one stream, and the braking of the spindle, run to their end.
+//! second or less. A piece already handed over as one stream runs to its end unless `stream_stop_ms` writes it in slices; the braking
+//! of the spindle always runs whole.
 
 use crate::job::{Item, Pause};
 use crate::safety::{Machine, MachineError};
@@ -435,6 +436,16 @@ enum Homing {
     Cancelled,
 }
 
+/// The size of the pieces of a move. With `stream_stop_ms` the link itself hears the stop, so the move is handed over whole: pieces
+/// would queue more of it ahead of each other.
+fn piece_steps(m: &Machine<impl Transport>, steps: &[Step]) -> usize {
+    if m.tuning().stream_stop_ms != 0 && m.pacing() != Pacing::Bytes {
+        steps.len().max(1)
+    } else {
+        (m.tuning().cancel_piece_steps as usize).max(1)
+    }
+}
+
 /// Sends `steps` in pieces of `cancel_piece_steps` and asks the cancel hook before each, so a stop is noticed within a piece and not at the end of a move that can last
 /// several seconds. All but the last piece go out ahead (the line does not run dry between them). `Ok(false)` means cancelled: the caller stops the machine.
 fn run_in_pieces<T: Transport>(
@@ -442,7 +453,7 @@ fn run_in_pieces<T: Transport>(
     steps: &[Step],
     hooks: &mut dyn Hooks,
 ) -> Result<bool, MachineError> {
-    let size = (m.tuning().cancel_piece_steps as usize).max(1);
+    let size = piece_steps(m, steps);
     let pieces = steps.chunks(size).count();
     for (k, piece) in steps.chunks(size).enumerate() {
         if hooks.cancelled() {
@@ -478,9 +489,13 @@ fn search_in_pieces<T: Transport>(
     if steps.is_empty() {
         return Ok(found(m.run_until_home(steps)?));
     }
-    let size = (m.tuning().cancel_piece_steps as usize).max(1);
     // One byte at a time the line is read between small pieces anyway, and a watch chunk asks for it: every piece is watched on its own.
     let watch = m.tuning().home_watch_chunk_bytes != 0 || m.pacing() == Pacing::Bytes;
+    let size = if watch {
+        (m.tuning().cancel_piece_steps as usize).max(1)
+    } else {
+        piece_steps(m, steps)
+    };
     let pieces = steps.chunks(size).count();
     for (k, piece) in steps.chunks(size).enumerate() {
         if hooks.cancelled() {

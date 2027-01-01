@@ -97,6 +97,10 @@ stream_filler = dir
 # computer's own serial port (on a usb adapter a reading costs about 5 ms, so searches go out in one piece there).
 cancel_piece_steps = 1500
 home_check_piece_steps = 100
+# On a usb or node connection a move sent as one stream is not stopped until the piece handed over ends (about a second). 20 to
+# 1000: the stream is written in slices of that many milliseconds and the cancel key is looked at before each (100 stops within about
+# 0.2 s). 0, the default, sends it as before: it has not been tried on a machine whether the slices keep the motors fed.
+stream_stop_ms = 0
 # How long the job waits for the spindle to reach speed after starting it, and to stop after braking it.
 spindle_start_wait_ms = 1680
 spindle_stop_wait_ms = 1000

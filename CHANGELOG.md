@@ -16,6 +16,7 @@ All notable changes to this project are documented here.
 
 ### Added
 
+- **A stop during a cut on a `usb` or `node` connection:** `stream_stop_ms` in the machine file writes a move sent as one stream in slices and looks at the cancel key before each, so that the stop does not wait for the piece to end (ROUTEPRO reads it from the same file). Off by default (0); not tried on a machine. A machine file with the setting is refused by older versions: update the programs together.
 - **A step shorter than the board is warned as an overlap,** in eight languages, when there is more than one copy on that axis. It is not refused.
 - **The drill layer is chosen:** when the job of a project or a ZIP archive has several, the classic and the menu screens ask which one to open, in the eight languages; `--layer NAME` answers it in `drillpro`, `drillpro-console` and `drillpro-plan`. The screen names the layer that is open and the ones left out, also when a job on a real machine ends.
 - **The certificate of an HTTPS server in the machine file:** `server_tls_pin` holds the SHA-256 fingerprint of the certificate of a server written `https://` in `server_address` and is passed to the client of the server; until now such an address could not be used. A value that is not a fingerprint is refused. Not tried against a server.
