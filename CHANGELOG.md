@@ -10,6 +10,7 @@ All notable changes to this project are documented here.
 
 ### Added
 
+- **A stop during a cut on a `usb` or `node` connection:** `stream_stop_ms` in the machine file writes a move sent as one stream in slices and looks at the cancel key before each, so that the stop does not wait for the piece to end (ROUTEPRO reads it from the same file). Off by default (0); not tried on a machine. A machine file with the setting is refused by older versions: update the programs together.
 - **The certificate of the node of the drill head in the machine file:** `head_certificate` holds the SHA-256 fingerprint of the certificate of a node written `https://` in `head_address`; a wrong value is refused, and clearing it takes the line out of the file. Not tried on a board.
 
 ## [0.3.7] - Say how a job ended and keep within the limits

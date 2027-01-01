@@ -45,6 +45,10 @@ pub struct Tuning {
     /// on a connection where reading it is cheap (the computer's own serial port).
     pub cancel_piece_steps: u32,
     pub home_check_piece_steps: u32,
+    /// When not 0, a move sent as a continuous stream (a `usb` or `node` connection) is written in slices of this many milliseconds and
+    /// the cancel key is looked at before each, so a stop does not wait for the piece to end. 0, the default, sends it as before: it has
+    /// not been tried on a machine whether the slices keep the stream fed.
+    pub stream_stop_ms: u32,
     /// How long the job waits for the spindle to reach speed after starting it, and to stop after braking it.
     pub spindle_start_wait_ms: u32,
     /// When not 0, the wait for the spindle to reach speed is this many milliseconds for each 10000 rpm it is asked (the `SPINDLE START TIME` of the machine file),
@@ -128,6 +132,7 @@ impl Default for Tuning {
             stream_keep_direction: true,
             cancel_piece_steps: 1500,
             home_check_piece_steps: 100,
+            stream_stop_ms: 0,
             spindle_start_wait_ms: 1680,
             spindle_start_ms_per_10000: 0,
             spindle_stop_wait_ms: 1000,
@@ -221,6 +226,7 @@ impl Tuning {
             "stream_filler" => self.stream_keep_direction = choice(key, value, "dir", "zero")?,
             "cancel_piece_steps" => self.cancel_piece_steps = steps(value)?,
             "home_check_piece_steps" => self.home_check_piece_steps = steps(value)?,
+            "stream_stop_ms" => self.stream_stop_ms = number(key, value, 0.0, 1000.0)? as u32,
             "spindle_start_wait_ms" => self.spindle_start_wait_ms = ms(value)?,
             "spindle_stop_wait_ms" => self.spindle_stop_wait_ms = ms(value)?,
             "spindle" => self.spindle_node = !choice(key, value, "central", "node")?,

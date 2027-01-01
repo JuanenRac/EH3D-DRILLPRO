@@ -15,8 +15,8 @@ use crate::latches::{
     run_ops, Latches, Op, Sequence, A_LEVEL_MASK, A_SPINDLE_RUN, B_SPINDLE_BRAKE,
 };
 use crate::{
-    connect, run_paced_until_home, run_paced_with, ConnectError, ModemStatus, Pacing, Step,
-    Transport,
+    connect, run_paced_unless, run_paced_until_home, run_paced_with, ConnectError, ModemStatus,
+    Pacing, Step, Transport,
 };
 
 /// What the operator has verified on the real machine.
@@ -317,8 +317,8 @@ impl<T: Transport> Machine<T> {
     }
 
     /// [`Machine::run`] that gives up when `stop` says so: on a move that goes out byte by byte it is asked every tenth of a second of
-    /// motion, so a plunge does not run to its end. A move that goes out as one stream is sent whole. `Ok(false)` means stopped: the
-    /// caller stops the machine.
+    /// motion, so a plunge does not run to its end. A move that goes out as one stream is sent whole, unless `stream_stop_ms` asks for
+    /// it to be written in slices. `Ok(false)` means stopped: the caller stops the machine.
     pub fn run_unless(
         &mut self,
         steps: &[Step],
@@ -368,12 +368,31 @@ impl<T: Transport> Machine<T> {
         }
         match self.pacing_for(steps) {
             Pacing::Bytes => Ok(steps_unless(&mut self.transport, steps, &mut 0.0, stop)?),
-            pacing => {
-                let keep = pacing == Pacing::StreamKeepDir;
-                run_paced_with(&mut self.transport, steps, ahead, keep)?;
-                Ok(true)
-            }
+            pacing => self.stream_unless(steps, ahead, pacing == Pacing::StreamKeepDir, stop),
         }
+    }
+
+    /// A move as a continuous stream: whole (the stop waits for its end) or, with `stream_stop_ms`, in slices that hear the stop.
+    fn stream_unless(
+        &mut self,
+        steps: &[Step],
+        ahead: f64,
+        keep: bool,
+        stop: &mut dyn FnMut() -> bool,
+    ) -> Result<bool, MachineError> {
+        let slice = self.tuning.stream_stop_ms;
+        if slice == 0 {
+            run_paced_with(&mut self.transport, steps, ahead, keep)?;
+            return Ok(true);
+        }
+        Ok(run_paced_unless(
+            &mut self.transport,
+            steps,
+            ahead,
+            keep,
+            slice,
+            stop,
+        )?)
     }
 
     /// Sends a search towards the switches and stops sending when the home line rises (RI: all three axes on their switches), which is
@@ -412,12 +431,9 @@ impl<T: Transport> Machine<T> {
             // `home_watch_chunk_bytes = 0`: the search goes out as one unbroken stream and the line is read once, at the end. Every
             // reading in the middle is a gap of a few milliseconds in the stream, which makes the motor lose steps.
             Pacing::Stream | Pacing::StreamKeepDir if chunk == 0 => {
-                run_paced_with(
-                    &mut self.transport,
-                    steps,
-                    0.0,
-                    pacing == Pacing::StreamKeepDir,
-                )?;
+                if !self.stream_unless(steps, 0.0, pacing == Pacing::StreamKeepDir, stop)? {
+                    return Ok(None);
+                }
                 Ok(Some(self.read_inputs()?.limit))
             }
             Pacing::Stream => Ok(Some(run_paced_until_home(
