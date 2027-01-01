@@ -179,6 +179,8 @@ pub struct App {
     chosen: Option<PathBuf>,
     /// The other drill layers of the job that is loaded: they are not drilled with it.
     others: Vec<String>,
+    /// Where the layers taken out of a job archive are written.
+    zips: crate::classic::Extracts,
 }
 
 const MENU_BG: u8 = LIGHT_GRAY;
