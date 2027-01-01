@@ -59,7 +59,7 @@ impl Fail {
     }
 }
 
-const USAGE: &str = "usage: drillpro-plan FILE.NCD [--data DIR] [--lang CODE] [--drill-format NAME] [--sort none|x|y|special] [--from N] [--to N] [--skip-tool T] [--skip-duplicates] [--per-tool] [--check]\n       drillpro-plan project info FILE.eh3d\n       drillpro-plan project plan FILE.eh3d [--layer NAME] [the options above]";
+const USAGE: &str = "usage: drillpro-plan FILE.NCD|FILE.eh3d [--layer NAME] [--data DIR] [--lang CODE] [--drill-format NAME] [--sort none|x|y|special] [--from N] [--to N] [--skip-tool T] [--skip-duplicates] [--per-tool] [--check]\n       drillpro-plan project info FILE.eh3d\n       drillpro-plan project plan FILE.eh3d [--layer NAME] [the options above]";
 
 /// Takes `name VALUE` out of the arguments (the first one) and gives the value.
 fn take_value(args: &mut Vec<String>, name: &str) -> Result<Option<String>, String> {
@@ -229,11 +229,27 @@ fn run(mut args: Vec<String>) -> Result<u8, Fail> {
     if args.len() > 1 && args[0] == "project" {
         return project(&args[1..], layer.as_deref(), per_tool, check, &new_app);
     }
-    if args.len() != 1 || layer.is_some() {
+    let is_project = args
+        .first()
+        .is_some_and(|a| eh3d_project::manufacturing::is_project(Path::new(a)));
+    if args.len() != 1 || (layer.is_some() && !is_project) {
         return Err(Fail::Usage(USAGE.into()));
     }
     let mut app = new_app();
+    if let Some(name) = &layer {
+        app.set_layer(name);
+    }
     app.load_file(Path::new(&args[0]));
+    if app.is_choosing_layer() {
+        let names: Vec<String> = eh3dfile::drill_layers(Path::new(&args[0]))?
+            .into_iter()
+            .map(|l| l.rel)
+            .collect();
+        return Err(Fail::Usage(format!(
+            "the job has more than one drill layer ({}): give one with --layer NAME",
+            names.join(", ")
+        )));
+    }
     let (lines, fits) = app.plan_report_with(per_tool)?;
     for line in &lines {
         println!("{line}");

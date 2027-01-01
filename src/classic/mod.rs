@@ -263,7 +263,7 @@ struct Hit {
     act: Act,
 }
 
-pub(crate) use dialogs::Dialog;
+pub(crate) use dialogs::{extract_to_temp, Dialog};
 
 pub struct ClassicApp<E: ClassicEngine = App> {
     pub engine: E,
@@ -288,6 +288,8 @@ pub struct ClassicApp<E: ClassicEngine = App> {
     machine_file: Option<std::path::PathBuf>,
     /// What the Select File window is open for: a job, a tool file or a configuration file.
     file_purpose: dialogs::Purpose,
+    /// The job was opened from the Select File window and the layer is still being asked: its tool data follow the answer.
+    tools_after_layer: bool,
     last_click: Cell<Option<(usize, usize, Instant)>>,
     /// The window fills the screen (the window front end reads it and keeps it between runs).
     fullscreen: bool,
@@ -325,6 +327,7 @@ impl<E: ClassicEngine> ClassicApp<E> {
             hits: RefCell::new(Vec::new()),
             machine_file: None,
             file_purpose: dialogs::Purpose::Job,
+            tools_after_layer: false,
             last_click: Cell::new(None),
             fullscreen: false,
         }
@@ -345,6 +348,15 @@ impl<E: ClassicEngine> ClassicApp<E> {
 
     pub fn load_file(&mut self, path: &std::path::Path) {
         self.engine.load(path);
+        // the layer of the job is still being asked: nothing has changed yet
+        if self.engine.project_prompt_open() {
+            return;
+        }
+        self.loaded_from(path);
+    }
+
+    /// What the screen does with a file the engine has just read.
+    fn loaded_from(&mut self, path: &std::path::Path) {
         // the copies of the panel were asked for the board of before: a new file starts with none
         if self.engine.file_loaded() && self.engine.error().is_none() {
             self.panel = None;
@@ -761,6 +773,13 @@ impl<E: ClassicEngine> ClassicApp<E> {
     /// and how much of it was done.
     fn result_window(&self) -> Dialog {
         let outcome = self.engine.outcome();
+        let others = self.engine.other_layers();
+        let left = if others.is_empty() {
+            String::new()
+        } else {
+            let line = crate::texts::tr(self.lang(), crate::texts::Text::LayerOthers);
+            format!("\n{}", line.replace("{}", &others.join(", ")))
+        };
         let head = match &outcome {
             engine::Outcome::Completed if !self.engine.is_real_job() => return Dialog::None,
             engine::Outcome::Completed => self.t(CText::JobFinished).to_string(),
@@ -772,7 +791,7 @@ impl<E: ClassicEngine> ClassicApp<E> {
             ),
         };
         Dialog::Message(format!(
-            "{head}\n{} {} / {}",
+            "{head}\n{} {} / {}{left}",
             self.t(CText::JobCount),
             self.engine.done(),
             self.engine.planned()
@@ -861,6 +880,7 @@ impl<E: ClassicEngine> TextApp for ClassicApp<E> {
     fn click(&mut self, col: usize, row: usize) {
         if self.engine.project_prompt_open() {
             self.engine.project_prompt_click(col, row);
+            self.after_layer_choice();
             return;
         }
         // the clickable places of the screen as it is now

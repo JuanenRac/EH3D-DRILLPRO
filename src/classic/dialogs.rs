@@ -172,6 +172,8 @@ enum ToolFocus {
 
 pub(crate) struct ToolDlg {
     rows: Vec<ToolRow>,
+    /// The page of fifteen places that is shown.
+    page: usize,
     focus: ToolFocus,
     edit: Option<LineEdit>,
     error: Option<String>,
@@ -249,6 +251,7 @@ impl<E: ClassicEngine> ClassicApp<E> {
     pub(crate) fn handle_input(&mut self, input: Input) {
         if self.engine.project_prompt_open() {
             self.engine.project_prompt_input(input);
+            self.after_layer_choice();
             return;
         }
         match self.dialog {
@@ -537,6 +540,26 @@ impl<E: ClassicEngine> ClassicApp<E> {
                 _ => Flow::Stay,
             },
             _ => Flow::Stay,
+        }
+    }
+
+    /// Goes on with the load once the drill layer has been chosen (or leaves things as they were when it was not).
+    pub(crate) fn after_layer_choice(&mut self) {
+        if self.engine.project_prompt_open() {
+            return;
+        }
+        let from_window = std::mem::take(&mut self.tools_after_layer);
+        let Some(path) = self.engine.take_chosen() else {
+            return;
+        };
+        self.loaded_from(&path);
+        if matches!(self.dialog, Dialog::Format(_)) {
+            return;
+        }
+        if let Some(e) = self.engine.error() {
+            self.dialog = Dialog::Message(e.chars().take(140).collect());
+        } else if from_window {
+            self.dialog = self.open_tools();
         }
     }
 
@@ -1091,6 +1114,19 @@ impl<E: ClassicEngine> ClassicApp<E> {
             Kind::Drill => eh3d_archive::Kind::Drill,
             Kind::Route => eh3d_archive::Kind::Route,
         };
+        // several drill files: which one is asked, none is taken by itself
+        if let Ok(archive) = eh3d_archive::Archive::open(path) {
+            let names: Vec<String> = archive
+                .entries
+                .iter()
+                .filter(|e| e.kind == kind)
+                .map(|e| e.name.clone())
+                .collect();
+            if self.engine.offer_archive(path, &names) {
+                self.after_layer_choice();
+                return;
+            }
+        }
         let first = eh3d_archive::Archive::open(path)
             .map_err(String::from)
             .and_then(|a| {
@@ -1189,6 +1225,11 @@ impl<E: ClassicEngine> ClassicApp<E> {
 
     /// What follows the reading of a job file: the format window, the error or the tool data.
     fn after_job_load(&mut self, path: &std::path::Path) -> Flow {
+        // the layer of the job is asked first; the tool data follow the answer
+        if self.engine.project_prompt_open() {
+            self.tools_after_layer = true;
+            return Flow::Close;
+        }
         // a file refused for its number format asks for one
         if self.engine.format_refused() {
             return Flow::to(self.open_format(path));
@@ -1658,6 +1699,7 @@ impl<E: ClassicEngine> ClassicApp<E> {
     pub(crate) fn open_tools(&mut self) -> Dialog {
         Dialog::Tools(ToolDlg {
             rows: self.engine.tool_rows(),
+            page: 0,
             focus: ToolFocus::None,
             edit: None,
             error: None,
@@ -1718,6 +1760,7 @@ impl<E: ClassicEngine> ClassicApp<E> {
         d.focus = to;
         d.status = None;
         if let ToolFocus::Cell(r, c) = to {
+            d.page = r / TOOL_PAGE;
             let (max, ..) = tool_spec(self.engine.kind() == Kind::Route, c);
             d.edit = Some(LineEdit::new(&d.rows[r].cells[c], EditKind::Number, max));
         } else {
@@ -1793,6 +1836,18 @@ impl<E: ClassicEngine> ClassicApp<E> {
                 } else {
                     Flow::Close
                 }
+            }
+            Input::PageUp | Input::PageDown => {
+                if self.tool_commit(d) {
+                    let last = d.rows.len().saturating_sub(1) / TOOL_PAGE;
+                    d.page = if input == Input::PageUp {
+                        d.page.saturating_sub(1)
+                    } else {
+                        (d.page + 1).min(last)
+                    };
+                    d.focus = ToolFocus::None;
+                }
+                Flow::Stay
             }
             Input::Tab | Input::Right => {
                 self.tool_step(d, 1);
@@ -1928,8 +1983,18 @@ impl<E: ClassicEngine> ClassicApp<E> {
         } else {
             (14, 19, 48, 55, 62)
         };
-        for (i, row) in d.rows.iter().enumerate() {
-            let y = 4 + i;
+        let pages = d.rows.len().div_ceil(TOOL_PAGE);
+        if pages > 1 {
+            label(s, x + 2, 1, &format!("PgUp/PgDn {}/{pages}", d.page + 1));
+        }
+        for (i, row) in d
+            .rows
+            .iter()
+            .enumerate()
+            .skip(d.page * TOOL_PAGE)
+            .take(TOOL_PAGE)
+        {
+            let y = 4 + i % TOOL_PAGE;
             label(s, num_x, y, &format!("{:02}", i + 1));
             label(
                 s,
@@ -3152,11 +3217,14 @@ impl<E: ClassicEngine> ClassicApp<E> {
     }
 }
 
+/// The places of one page of the Tool Data window.
+const TOOL_PAGE: usize = 15;
+
 /// A heading of the Tool Data table: column, text, and the unit line (column, text) under it.
 type Heading = (usize, CText, Option<(usize, &'static str)>);
 
 /// Takes a file of a job archive out into the work folder of this run and says where it went.
-fn extract_to_temp(archive: &std::path::Path, name: &str) -> Result<PathBuf, String> {
+pub(crate) fn extract_to_temp(archive: &std::path::Path, name: &str) -> Result<PathBuf, String> {
     let dir = std::env::temp_dir().join(format!("eh3d-zip-{}", std::process::id()));
     eh3d_archive::Archive::open(archive)
         .and_then(|mut a| a.extract(name, &dir))
