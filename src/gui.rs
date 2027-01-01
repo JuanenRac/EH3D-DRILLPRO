@@ -423,6 +423,11 @@ impl<A: TextApp> Gui<A> {
 }
 
 impl<A: TextApp> eframe::App for Gui<A> {
+    // the Quit of the system (Cmd+Q on macOS) ends the program without asking the window, and may not come back from the loop
+    fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        crate::runner::stop_for_exit(crate::crash::STOP_LIMIT);
+    }
+
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         self.frame += 1;
@@ -568,7 +573,9 @@ pub fn run_capture_icon<A: TextApp + 'static>(
     };
     let lang = app.lang();
     let settings = settings.to_string();
-    eframe::run_native(
+    // started from a terminal, its Ctrl+C or its closing ends this program too
+    crate::crash::stop_on_signals(|| {});
+    let ran = eframe::run_native(
         title,
         options,
         Box::new(move |cc| {
@@ -586,7 +593,10 @@ pub fn run_capture_icon<A: TextApp + 'static>(
                 fullscreen_applied: fullscreen,
             }))
         }),
-    )
+    );
+    // the application is gone by now and has stopped what it moved; what is still on its way is waited for
+    crate::runner::stop_for_exit(crate::crash::STOP_LIMIT);
+    ran
 }
 
 #[cfg(test)]

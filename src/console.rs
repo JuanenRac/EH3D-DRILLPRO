@@ -119,19 +119,35 @@ pub fn cell_at(col: u16, row: u16, origin: (u16, u16)) -> Option<(usize, usize)>
 /// Runs `app` in the terminal until it asks to quit or `Ctrl+C` is pressed. `settings` names the file that remembers
 /// the language.
 pub fn run<A: TextApp>(mut app: A, settings: &str) -> io::Result<()> {
+    crate::crash::stop_on_signals(restore_terminal);
     enable_raw_mode()?;
     let mut out = io::stdout();
     execute!(out, EnterAlternateScreen, EnableMouseCapture, Hide)?;
     let result = event_loop(&mut app, settings, &mut out);
-    let _ = execute!(out, Show, DisableMouseCapture, LeaveAlternateScreen);
-    let _ = disable_raw_mode();
-    if crate::runner::stops_undelivered() > 0 {
-        eprintln!(
+    restore_terminal();
+    let lang = app.lang();
+    // the application stops what it moves as it goes; a lost terminal comes here too, with no second asking
+    drop(app);
+    let done = crate::runner::stop_for_exit(crate::crash::STOP_LIMIT);
+    if !done || crate::runner::stops_undelivered() > 0 {
+        // not `eprintln!`, which panics when the terminal is gone
+        let _ = writeln!(
+            io::stderr(),
             "{}",
-            crate::texts::tr(app.lang(), crate::texts::Text::StopNotDelivered)
+            crate::texts::tr(lang, crate::texts::Text::StopNotDelivered)
         );
     }
     result
+}
+
+fn restore_terminal() {
+    let _ = execute!(
+        io::stdout(),
+        Show,
+        DisableMouseCapture,
+        LeaveAlternateScreen
+    );
+    let _ = disable_raw_mode();
 }
 
 fn event_loop<A: TextApp>(app: &mut A, settings: &str, out: &mut io::Stdout) -> io::Result<()> {

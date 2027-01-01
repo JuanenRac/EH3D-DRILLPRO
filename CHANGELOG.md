@@ -15,6 +15,9 @@ All notable changes to this project are documented here.
 - **The warning of a stop that did not leave is shown whole:** it was cut at "use th" in the Offset window and in the drilling window of the modern screens. It now takes two lines, and in the Offset window it is no longer hidden behind "stopped".
 - **A failure after the Offset window closed is no longer lost:** the head goes home after the window closes, and what went wrong on the way (a stop of it included) is now told in a message, or by the window that takes over the head.
 - **A job the server could not start and could not cancel now counts as a stop still to be delivered,** so closing the program warns of it.
+- **Leaving the program while the head moved by hand no longer drops the stop:** the program now waits for the stop to leave before it ends, on the way home too.
+- **Closing the console, Ctrl+Break and the termination signals (SIGINT, SIGTERM, SIGHUP, SIGQUIT) now stop the machine before the program ends,** and wait up to 4 s for a stop already asked of the server. A job on the server with no stop asked for goes on there. A killed process or a power cut cannot be caught. Not tried on a machine.
+- **An internal error while the head is moved by hand now stops the machine.**
 
 ## [0.3.8] - Stops, drill layers and certificates of the connections (not tried on a machine)
 
