@@ -19,7 +19,7 @@ The program of the suite for the Bungard CCD drilling machines (MTC and CCD/2 MT
 ## What it will not do
 
 * No decision about the limits of a machine, its interlocks or its emergency stop (see below).
-* No drilling of a whole job on a real machine has been recorded: the evidence of every capability is `simulator` or `host-test`.
+* A whole drilling job has been run on a real machine, but it is not recorded as bench evidence: the evidence of every capability is `simulator` or `host-test`.
 * No coverage of the XL models of the machines.
 * No code of the original program: it is written again from recordings of what the original does.
 * No sending of motion to a real machine unless the machine file says so and the safety gate is armed.

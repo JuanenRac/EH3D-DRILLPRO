@@ -107,7 +107,7 @@
       "title": "Serial port or USB",
       "lines": [
         "Bungard CCD MTC: axis moves",
-        "tried, no whole job yet"
+        "tried"
       ],
       "code": [
         "protocol/src/serial.rs"
@@ -194,8 +194,8 @@
   "legend": {
     "tested": "covered by tests on a computer",
     "config": "chosen in the machine file; not tried for real",
-    "untested": "has not run a whole job on real hardware",
+    "untested": "not declared as tested on real hardware",
     "external": "a person, a file or another repository"
   },
-  "footer": "A whole drilling job has not run on a machine yet."
+  "footer": "One whole drilling job has been run on a Bungard CCD machine."
 }
