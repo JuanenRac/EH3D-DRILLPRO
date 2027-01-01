@@ -12,6 +12,9 @@ All notable changes to this project are documented here.
 
 - **A stop for a job on the server is no longer lost when the program is closed with the network down:** the program used to give up after 120 askings and closed as if the machine had stopped. It now asks for as long as it runs, and closing the window (or quitting, or Ctrl+C in the console) is held once with "STOP NOT SENT: machine may run. Use E-stop. Close again to leave" (8 languages). Asking again leaves, and the stop is then not delivered. Killing the process or a power cut still loses it. Tried against a stand-in server only.
 - **A stop on a direct connection is only told as stopped when its orders left the computer:** with the cable out the run was shown as stopped although nothing had been sent. It is now a failed run that says "STOP NOT CONFIRMED: use the physical emergency stop" (8 languages), also for a head moved by hand. The control unit answers nothing to a stop, so "sent" is all that can be known. Not tried on a machine.
+- **The warning of a stop that did not leave is shown whole:** it was cut at "use th" in the Offset window and in the drilling window of the modern screens. It now takes two lines, and in the Offset window it is no longer hidden behind "stopped".
+- **A failure after the Offset window closed is no longer lost:** the head goes home after the window closes, and what went wrong on the way (a stop of it included) is now told in a message, or by the window that takes over the head.
+- **A job the server could not start and could not cancel now counts as a stop still to be delivered,** so closing the program warns of it.
 
 ## [0.3.8] - Stops, drill layers and certificates of the connections (not tried on a machine)
 

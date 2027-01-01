@@ -514,6 +514,7 @@ impl<E: ClassicEngine> ClassicApp<E> {
         // leaving the Offset Teach window sends a real machine home again
         if was_by_hand && !by_hand(&self.dialog) {
             self.engine.teach_end();
+            self.teach_left = true;
         }
     }
 

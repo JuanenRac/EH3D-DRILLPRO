@@ -30,12 +30,21 @@ struct Watch {
     /// The writes still let through before the link is held (`usize::MAX`: never).
     hold_after: AtomicUsize,
     held: AtomicBool,
+    /// The link is gone: nothing leaves any more.
+    gone: AtomicBool,
+}
+
+fn gone() -> io::Error {
+    io::Error::new(io::ErrorKind::BrokenPipe, "the port is gone")
 }
 
 struct Watched(Simulator, Arc<Watch>);
 
 impl Transport for Watched {
     fn set_dtr(&mut self, on: bool) -> io::Result<()> {
+        if self.1.gone.load(Ordering::SeqCst) {
+            return Err(gone());
+        }
         self.0.set_dtr(on)
     }
     fn write_byte(&mut self, byte: u8) -> io::Result<()> {
@@ -51,6 +60,9 @@ impl Transport for Watched {
             } else {
                 w.hold_after.fetch_sub(1, Ordering::SeqCst);
             }
+        }
+        if w.gone.load(Ordering::SeqCst) {
+            return Err(gone());
         }
         self.0.write_byte(byte)?;
         w.x.store(self.0.x_steps, Ordering::SeqCst);
@@ -192,6 +204,32 @@ fn escape_stops_a_move_of_the_head() {
     assert!(x(&w) < thousand / 2, "moved after the stop: {}", x(&w));
     a.handle(Input::Esc);
     assert!(!text(&a).contains("Offset Teach"), "{}", text(&a));
+}
+
+#[test]
+fn a_failure_on_the_way_home_is_told_after_the_window_closed() {
+    let (mut a, w) = app("way-home");
+    press(&mut a, "oy");
+    ready(&a, &w);
+    press(&mut a, "d");
+    settle(&w);
+    w.gone.store(true, Ordering::SeqCst);
+    // the head is at rest: Esc closes the window and sends it home
+    a.handle(Input::Esc);
+    assert!(!text(&a).contains("Offset Teach"), "{}", text(&a));
+    until("the way home never fails", || {
+        matches!(a.engine.teach_state(), Some(TeachState::Failed(_)))
+    });
+    a.tick();
+    assert!(text(&a).contains("returning to the origin"), "{}", text(&a));
+    // it is told once
+    a.handle(Input::Enter);
+    a.tick();
+    assert!(
+        !text(&a).contains("returning to the origin"),
+        "{}",
+        text(&a)
+    );
 }
 
 #[test]

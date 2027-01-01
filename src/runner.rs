@@ -651,6 +651,7 @@ fn follow_on_server(
             ) {
                 return Err(error_text(status, &answer));
             }
+            shared.stop_wanted();
             shared.cancel.store(true, Ordering::SeqCst);
         }
         // no answer: the start may have reached the server, so the job is followed
@@ -898,6 +899,8 @@ impl TeachSession {
                 p.cancel_now();
             }
         }
+        // a session still at work when it is taken over has nobody else to tell how it ends
+        let was_at_work = previous.as_ref().is_some_and(|p| !p.is_over());
         let state = Arc::new(Mutex::new(TeachState::Homing));
         let cancel = Arc::new(AtomicBool::new(false));
         let (tx, rx) = std::sync::mpsc::channel::<TeachCmd>();
@@ -924,6 +927,10 @@ impl TeachSession {
                             return Ok(());
                         }
                         thread::sleep(Duration::from_millis(20));
+                    }
+                    // a head that failed on its way home (or a stop of it that did not leave) is not moved again without saying so
+                    if let (true, TeachState::Failed(why)) = (was_at_work, previous.state()) {
+                        return Err(why);
                     }
                 }
                 let link = match link {
@@ -1200,6 +1207,16 @@ mod server_stop_tests {
         body: &'static str,
         sent: Arc<Mutex<Vec<String>>>,
     ) -> String {
+        stand_in_answering(release, seen, sent, move |_| ("200 OK", body))
+    }
+
+    /// [`stand_in`] that chooses the status and the body of each answer from its request line.
+    fn stand_in_answering(
+        release: Arc<AtomicBool>,
+        seen: Arc<Mutex<Vec<String>>>,
+        sent: Arc<Mutex<Vec<String>>>,
+        answer: impl Fn(&str) -> (&'static str, &'static str) + Send + 'static,
+    ) -> String {
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let address = listener.local_addr().unwrap().to_string();
         thread::spawn(move || {
@@ -1237,13 +1254,14 @@ mod server_stop_tests {
                     let said = text.split_once("\r\n\r\n").map_or("", |(_, b)| b);
                     sent.lock().unwrap().push(said.to_string());
                 }
+                let (status, body) = answer(&line);
                 seen.lock().unwrap().push(line);
                 while new_job && !release.load(Ordering::SeqCst) {
                     thread::sleep(Duration::from_millis(5));
                 }
                 let _ = write!(
                     s,
-                    "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\nconnection: close\r\ncontent-length: {}\r\n\r\n{body}",
+                    "HTTP/1.1 {status}\r\ncontent-type: application/json\r\nconnection: close\r\ncontent-length: {}\r\n\r\n{body}",
                     body.len()
                 );
             }
@@ -1291,6 +1309,55 @@ mod server_stop_tests {
                 "POST /api/v1/jobs/j1/cancel"
             ]
         );
+    }
+
+    #[test]
+    fn a_stop_left_by_a_start_that_was_refused_is_counted_until_the_server_takes_it() {
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let takes_it = Arc::new(AtomicBool::new(false));
+        let taking = takes_it.clone();
+        let answer = move |line: &str| {
+            if line.ends_with("/start") {
+                ("409 Conflict", "{}")
+            } else if line.ends_with("/cancel") && !taking.load(Ordering::SeqCst)
+                || line.ends_with("/stop")
+            {
+                ("500 Internal Server Error", "{}")
+            } else if line.ends_with("/head/status") {
+                ("404 Not Found", "{}")
+            } else {
+                ("200 OK", r#"{"id":"j1","view":{},"state":"running"}"#)
+            }
+        };
+        let config = ConnectionConfig {
+            kind: crate::protocol::connection::Kind::Server,
+            server_address: stand_in_answering(
+                Arc::new(AtomicBool::new(true)),
+                seen.clone(),
+                Arc::default(),
+                answer,
+            ),
+            server_machine: "m".into(),
+            server_token: "t".into(),
+            ..Default::default()
+        };
+        let run = RealRun::start_on_server(config, serde_json::json!({"kind": "drill"}), vec![], 1);
+        let limit = std::time::Instant::now() + Duration::from_secs(30);
+        let cancels = || {
+            let seen = seen.lock().unwrap();
+            seen.iter().filter(|l| l.ends_with("/cancel")).count()
+        };
+        // the second asking comes from the loop that follows the job: the first came with the refused start
+        while cancels() < 2 {
+            assert!(std::time::Instant::now() < limit, "{:?}", run.state());
+            thread::sleep(Duration::from_millis(5));
+        }
+        assert!(run.stop_asked() && run.stop_undelivered());
+        takes_it.store(true, Ordering::SeqCst);
+        while run.stop_undelivered() {
+            assert!(std::time::Instant::now() < limit, "never settled");
+            thread::sleep(Duration::from_millis(5));
+        }
     }
 
     #[test]
@@ -1362,11 +1429,15 @@ mod undelivered_stop_tests {
 
     #[test]
     fn a_stop_for_a_server_that_does_not_answer_is_counted_until_the_run_is_over() {
-        // a port nobody listens on
-        let address = std::net::TcpListener::bind("127.0.0.1:0")
-            .and_then(|l| l.local_addr())
-            .unwrap()
-            .to_string();
+        // a server that takes the connection and says nothing until the test lets go of it
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap().to_string();
+        let (let_go, held) = std::sync::mpsc::channel::<()>();
+        thread::spawn(move || {
+            let connection = listener.accept();
+            let _ = held.recv();
+            drop((connection, listener));
+        });
         let config = ConnectionConfig {
             kind: crate::protocol::connection::Kind::Server,
             server_address: address,
@@ -1376,6 +1447,8 @@ mod undelivered_stop_tests {
         };
         let run = RealRun::start_on_server(config, serde_json::json!({"kind": "drill"}), vec![], 1);
         run.cancel();
+        assert!(run.stop_undelivered() && stops_undelivered() > 0);
+        let_go.send(()).unwrap();
         let limit = std::time::Instant::now() + Duration::from_secs(60);
         while !run.finished() {
             assert!(std::time::Instant::now() < limit, "{:?}", run.state());
