@@ -4,7 +4,7 @@ Good ideas that are not in the current version. Writing them here keeps anybody 
 
 | Idea | Why not yet | Revisit when |
 |---|---|---|
-| A whole drilling job on a real machine | Only the reference run and the moves of every axis were tried on one machine; the steps per millimetre, the spindle and the vacuum are untried | a person runs a test board on the machine, following the hardware checklist |
+| The spindle, the vacuum, the tool change and the steps per millimetre on a real machine | A whole drilling job has been run on a Bungard CCD machine, but none of these, nor anything else beyond it, is declared as tested | a person checks each of them on the machine, following the hardware checklist |
 | The tool changer of the ATC models on a real machine | It is written from a recording of the original and has never run on a real machine | a person with an ATC machine runs it |
 | The XL models | They are not covered by the recordings the program is written from | a machine of that model is recorded |
 | The readers tried with files from real boards | Only small sample files written for the tests have been used | a person gives files from real boards |

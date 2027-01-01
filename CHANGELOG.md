@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Changed
+
+- **The documents now say that a whole drilling job has been run on a Bungard CCD machine.** The spindle, the vacuum, the tool change, the steps per millimetre and anything else are not declared as tested.
+
 ## [0.3.8] - Stops, drill layers and certificates of the connections (not tried on a machine)
 
 **Before updating:** read the first section; some machine files and projects are now refused until they are completed or every program that shares them is updated.

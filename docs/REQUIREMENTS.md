@@ -48,7 +48,7 @@ The check is `tests/reqs.rs`: it reads this table, finds each test and fails whe
 
 | ID | Requirement | State | Progress | Evidence | Test | Limits |
 |---|---|---|---|---|---|---|
-| DRPR-020 | A whole job reaches the machine byte for byte. | prototype | partial | simulator | `protocol/tests/execute::a_whole_job_reaches_the_machine_byte_for_byte` | Against the simulator and recordings; a whole job has not run on a real machine. |
+| DRPR-020 | A whole job reaches the machine byte for byte. | prototype | partial | simulator | `protocol/tests/execute::a_whole_job_reaches_the_machine_byte_for_byte` | Against the simulator and recordings; the bytes have not been compared on a real machine. |
 | DRPR-021 | Three holes with one tool match the recorded job exactly. | prototype | partial | simulator | `protocol/tests/job_golden::three_holes_one_tool_match_the_recorded_job_exactly` | Matches a recording of the original, not a run on a machine. |
 | DRPR-022 | The first move to the first hole is 1098 diagonal steps. | prototype | partial | simulator | `protocol/tests/golden::first_move_to_the_first_hole_is_1098_diagonal_steps` | The steps per millimetre are only checked against the configuration of the original. |
 | DRPR-023 | Motion is refused until everything is verified, and an unarmed machine moves nothing. | implemented | done | simulator | `protocol/tests/safety::motion_is_refused_until_everything_is_verified` | - |
@@ -56,7 +56,7 @@ The check is `tests/reqs.rs`: it reads this table, finds each test and fails whe
 | DRPR-025 | Z homing stops on the limit switch, and a missing switch is reported like the original home signal error. | prototype | partial | simulator | `protocol/tests/homing::z_homing_stops_on_the_limit_switch` | The reference run was tried on one real machine, as the README says; it is not recorded as bench evidence. |
 | DRPR-026 | A silent unit, a fault line stuck high, a cable pulled in the middle of a run and a dead limit switch are told, and a second run works. | implemented | done | simulator | `protocol/tests/faults::a_cable_pulled_in_the_middle_of_a_run_stops_it_and_a_second_run_works` | A wrapper of the simulator makes the link fail on purpose. |
 | DRPR-027 | The frames and the checksum of the link to the node are the ones of the firmware vectors. | implemented | done | host-test | `protocol/tests/node::crc_and_frame_match_the_firmware_vectors` | - |
-| DRPR-028 | The spindle start sequence orders latch B before A, and with the spindle of the node the job asks the node. | prototype | partial | simulator | `protocol/tests/job_golden::with_the_nodes_spindle_the_job_asks_the_node_instead_of_writing_the_latches` | The spindle and vacuum outputs are untried on a machine. |
+| DRPR-028 | The spindle start sequence orders latch B before A, and with the spindle of the node the job asks the node. | prototype | partial | simulator | `protocol/tests/job_golden::with_the_nodes_spindle_the_job_asks_the_node_instead_of_writing_the_latches` | The spindle and vacuum outputs are not declared as tested on a machine. |
 | DRPR-029 | The used tool is left in its place before the next is taken, and nothing moves across the bar below the height of the tools. | prototype | partial | simulator | `protocol/tests/rack_travel::nothing_moves_across_the_bar_below_the_height_of_the_tools_except_into_and_out_of_a_place_from_its_free_side` | The changer of the ATC models has not run on a real machine. |
 | DRPR-030 | A job with three tools runs to the end changing them by itself. | prototype | partial | simulator | `classic_atc::a_job_with_three_tools_runs_to_the_end_changing_them_by_itself` | The changer of the ATC models has not run on a real machine. |
 | DRPR-031 | A move past the far end of the course is a violation with its item, going behind the switch is swallowed. | implemented | done | host-test | `src/dryrun::a_move_past_the_far_end_is_a_violation_with_its_item` | - |
@@ -76,7 +76,7 @@ The check is `tests/reqs.rs`: it reads this table, finds each test and fails whe
 
 | ID | Requirement | State | Progress | Evidence | Test | Limits |
 |---|---|---|---|---|---|---|
-| DRPR-038 | A whole drilling job is run on a real machine and the holes land where the file says. | planned | blocked | none | `planned:real_job::a_whole_job_drills_a_test_board_on_a_real_machine` | Needs a Bungard CCD machine and a person. |
+| DRPR-038 | A whole drilling job is run on a real machine and the holes land where the file says. | planned | blocked | none | `planned:real_job::a_whole_job_drills_a_test_board_on_a_real_machine` | A whole drilling job has been run on a Bungard CCD machine; it is not recorded as bench evidence, and where the holes land is not declared. |
 | DRPR-039 | The steps per millimetre are confirmed on a machine. | planned | blocked | none | `planned:real_steps::the_steps_per_millimetre_match_a_real_machine` | Needs a Bungard CCD machine and a person. |
 | DRPR-040 | The tool changer of the ATC models runs on a real machine. | planned | blocked | none | `planned:real_changer::the_changer_works_on_an_atc_machine` | Needs an ATC machine. |
 | DRPR-041 | The readers are tried with files from real boards. | planned | blocked | none | `planned:real_boards::files_from_real_boards_are_read` | Needs files from a person. |
