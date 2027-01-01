@@ -3254,22 +3254,6 @@ impl Drop for Extracts {
     }
 }
 
-#[cfg(test)]
-mod extract_tests {
-    use super::Extracts;
-
-    #[test]
-    fn the_folder_of_the_files_taken_out_goes_with_its_owner() {
-        let (one, other) = (Extracts::new(), Extracts::new());
-        assert_ne!(one.0, other.0);
-        let dir = one.0.clone();
-        std::fs::create_dir_all(&dir).unwrap();
-        std::fs::write(dir.join("board.ncd"), b"x").unwrap();
-        drop(one);
-        assert!(!dir.exists());
-    }
-}
-
 /// A path that fits `width` cells: a long one keeps its end (the folder one is in), after `~`.
 fn shorten_path(path: &str, width: usize) -> String {
     let n = path.chars().count();
@@ -3454,5 +3438,21 @@ mod parameter_tests {
         a.conn_open(&mut d);
         let chosen = d.conn.config(&a.engine.connection()).ok().unwrap();
         assert_eq!((chosen.kind, chosen.usb_port.as_str()), (Way::Usb, "COM8"));
+    }
+}
+
+#[cfg(test)]
+mod extract_tests {
+    use super::Extracts;
+
+    #[test]
+    fn the_folder_of_the_files_taken_out_goes_with_its_owner() {
+        let (one, other) = (Extracts::new(), Extracts::new());
+        assert_ne!(one.0, other.0);
+        let dir = one.0.clone();
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("board.ncd"), b"x").unwrap();
+        drop(one);
+        assert!(!dir.exists());
     }
 }
