@@ -4,6 +4,16 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.3.8] - Stops, drill layers and certificates of the connections (not tried on a machine)
+
+**Before updating:** read the first section; some machine files and projects are now refused until they are completed or every program that shares them is updated.
+
+**Safety and connections:** a stop can be looked at during a cut sent as a stream, and the certificate of the server and of the node of the drill head can be held in the machine file.
+
+**Work and screens:** the drill layer is chosen when there are several, panelization asks for the step between copies, and several windows no longer lose or invent what was typed.
+
+The new behaviour of the connections and stops was not tried on a machine, a board or a real server.
+
 ### Before updating
 
 - A project (`.eh3d`) or a ZIP archive with more than one drill layer no longer opens the first one by itself: the screen asks, and `drillpro-plan FILE.eh3d` needs `--layer NAME`.
