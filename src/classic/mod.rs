@@ -292,6 +292,8 @@ pub struct ClassicApp<E: ClassicEngine = App> {
     file_purpose: dialogs::Purpose,
     /// The job was opened from the Select File window and the layer is still being asked: its tool data follow the answer.
     tools_after_layer: bool,
+    /// The Offset Teach window was left and how its session ends has not been looked at yet.
+    teach_left: bool,
     last_click: Cell<Option<(usize, usize, Instant)>>,
     /// The window fills the screen (the window front end reads it and keeps it between runs).
     fullscreen: bool,
@@ -331,6 +333,7 @@ impl<E: ClassicEngine> ClassicApp<E> {
             machine_file: None,
             file_purpose: dialogs::Purpose::Job,
             tools_after_layer: false,
+            teach_left: false,
             last_click: Cell::new(None),
             fullscreen: false,
         }
@@ -923,6 +926,11 @@ impl<E: ClassicEngine> TextApp for ClassicApp<E> {
                 self.dialog = self.result_window();
             }
             return more;
+        }
+        if matches!(self.dialog, Dialog::None) && !self.engine.project_prompt_open() {
+            if let Some(told) = self.take_teach_failure() {
+                self.dialog = told;
+            }
         }
         false
     }

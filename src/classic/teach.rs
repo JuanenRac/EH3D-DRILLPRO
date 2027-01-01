@@ -134,6 +134,10 @@ impl<E: ClassicEngine> ClassicApp<E> {
 
     /// Yes deletes the old offset (the window starts at home); No starts at the offset the form has.
     fn offset_answer(&mut self, delete: bool) -> Flow {
+        // how the last window ended is told before a new one takes its place
+        if let Some(told) = self.take_teach_failure() {
+            return Flow::to(told);
+        }
         let (x, y) = if delete {
             (0, 0)
         } else {
@@ -162,6 +166,25 @@ impl<E: ClassicEngine> ClassicApp<E> {
             reach,
             stopped: false,
         })))
+    }
+
+    /// The failure of a hand session whose window was left, told once: the machine goes home after the window closes, and a stop
+    /// asked for in it may not have left.
+    pub(super) fn take_teach_failure(&mut self) -> Option<Dialog> {
+        if !self.teach_left {
+            return None;
+        }
+        match self.engine.teach_state() {
+            Some(crate::runner::TeachState::Failed(why)) => {
+                self.teach_left = false;
+                Some(Dialog::Message(why))
+            }
+            Some(crate::runner::TeachState::Homing | crate::runner::TeachState::Ready) => None,
+            Some(crate::runner::TeachState::Finished) | None => {
+                self.teach_left = false;
+                None
+            }
+        }
     }
 
     // ------------------------------------------------------------------------------------------ the window
@@ -409,19 +432,19 @@ impl<E: ClassicEngine> ClassicApp<E> {
         }
 
         match self.engine.teach_state() {
+            // a failure comes before "stopped": a stop that did not leave must not read as one that did
+            Some(crate::runner::TeachState::Failed(e)) => {
+                let lines = crate::texts::failure_lines(self.lang(), &e, 41, 2);
+                for (row, line) in lines.iter().enumerate() {
+                    label(s, 9, 4 + row, line);
+                }
+            }
             _ if t.stopped => {
                 let line = crate::texts::tr(self.lang(), crate::texts::Text::Stopped);
                 label(s, 9, 20, line);
             }
             Some(crate::runner::TeachState::Homing) => {
                 label(s, 9, 20, self.t(CText::HomingXy));
-            }
-            Some(crate::runner::TeachState::Failed(e)) => {
-                let e: String = crate::texts::failure_text(self.lang(), &e)
-                    .chars()
-                    .take(44)
-                    .collect();
-                label(s, 9, 20, &e);
             }
             _ => {}
         }

@@ -6,7 +6,7 @@
 //! User-visible texts of DRILLPRO in the eight supported languages.
 //! Order: English (default), Spanish, Italian, German, French, Portuguese, Chinese, Japanese.
 
-use crate::i18n::Lang;
+use crate::i18n::{cell_width, str_width, Lang};
 use crate::translations;
 
 translations! { Text, tr, ALL_TEXTS;
@@ -208,4 +208,59 @@ pub fn failure_text(lang: Lang, why: &str) -> String {
         return format!("{path}: {}", tr(lang, Text::FailNoArchiveFile));
     }
     why.to_string()
+}
+
+/// [`failure_text`] cut into at most `rows` lines of `width` cells, for the windows that have a few short lines for it. A stop that is not
+/// confirmed is told from its own words on, without the step it happened in, so that "use the physical emergency stop" is never what gets cut.
+pub fn failure_lines(lang: Lang, why: &str, width: usize, rows: usize) -> Vec<String> {
+    let shown = failure_text(lang, why);
+    let shown = shown
+        .find(tr(lang, Text::FailStopNotConfirmed))
+        .map_or(shown.as_str(), |at| &shown[at..]);
+    let (mut lines, mut line) = (Vec::new(), String::new());
+    for word in shown.split_whitespace() {
+        if !line.is_empty() {
+            if str_width(&line) + 1 + str_width(word) <= width {
+                line.push(' ');
+                line.push_str(word);
+                continue;
+            }
+            lines.push(std::mem::take(&mut line));
+        }
+        // a word longer than a line (Chinese and Japanese have no spaces) goes on in the next
+        for c in word.chars() {
+            if !line.is_empty() && str_width(&line) + cell_width(c) > width {
+                lines.push(std::mem::take(&mut line));
+            }
+            line.push(c);
+        }
+    }
+    if !line.is_empty() {
+        lines.push(line);
+    }
+    lines.truncate(rows);
+    lines
+}
+
+#[cfg(test)]
+mod failure_lines_tests {
+    use super::*;
+
+    #[test]
+    fn a_stop_that_is_not_confirmed_is_never_cut_short_in_the_small_windows() {
+        let stop = tr(Lang::En, Text::FailStopNotConfirmed);
+        let running = tr(Lang::En, Text::FailRunning);
+        let why = format!("{running}: {stop} (the port is gone)");
+        for lang in Lang::ALL {
+            // the widths and the rows of the Offset Teach window and of the drilling window
+            for (width, rows) in [(41, 2), (52, 2)] {
+                let lines = failure_lines(lang, &why, width, rows);
+                assert!(lines.len() <= rows, "{lines:?}");
+                assert!(lines.iter().all(|l| str_width(l) <= width), "{lines:?}");
+                let together = lines.concat().replace(' ', "");
+                let whole = tr(lang, Text::FailStopNotConfirmed).replace(' ', "");
+                assert!(together.contains(&whole), "{lines:?}");
+            }
+        }
+    }
 }
