@@ -8,8 +8,8 @@
 //! way), the same test `jog_probe` does through a serial port.
 //!
 //! ```text
-//! cargo run -p eh3d-drillpro-protocol --features node --example node_probe -- 192.168.0.50:5800 --token SECRET
-//! cargo run -p eh3d-drillpro-protocol --features node --example node_probe -- 192.168.0.50:5800 --token SECRET --jog --yes
+//! cargo run -p eh3d-drillpro-protocol --features node --example node_probe -- 192.168.0.50:5800
+//! cargo run -p eh3d-drillpro-protocol --features node --example node_probe -- 192.168.0.50:5800 --jog --yes
 //! ```
 
 use std::time::{Duration, Instant};
@@ -19,23 +19,19 @@ use eh3d_drillpro_protocol::node::NodeTransport;
 use eh3d_drillpro_protocol::safety::{Machine, Verified};
 use eh3d_drillpro_protocol::{plan_line, Transport};
 
-fn arg(args: &[String], name: &str) -> Option<String> {
-    args.iter()
-        .position(|a| a == name)
-        .and_then(|i| args.get(i + 1))
-        .cloned()
-}
-
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let Some(addr) = args
         .iter()
         .find(|a| a.contains(':') && !a.starts_with("--"))
     else {
-        println!("Usage: node_probe HOST:PORT --token TOKEN [--jog --yes]");
+        println!(
+            "Usage: node_probe HOST:PORT [--jog --yes] (the token is read from EH3D_NODE_TOKEN)"
+        );
         return;
     };
-    let token = arg(&args, "--token").unwrap_or_default();
+    // not on the command line: it would stay in the history and show in the list of processes
+    let token = std::env::var("EH3D_NODE_TOKEN").unwrap_or_default();
     let mut t = NodeTransport::connect(addr.as_str(), &token).unwrap_or_else(|e| {
         eprintln!("cannot use the node at {addr}: {e}");
         std::process::exit(1);

@@ -55,10 +55,13 @@ fn main() {
             return;
         }
     };
-    let mm: f64 = arg::<f64>(&args, "--mm", 100.0).clamp(1.0, 450.0);
+    // the table of each axis: the longer one is not the limit of the other
+    let travel_mm = if x_axis { 450.0 } else { 325.0 };
+    let mm: f64 = arg::<f64>(&args, "--mm", 100.0).clamp(1.0, travel_mm);
     let hz: f64 = arg::<f64>(&args, "--hz", 2000.0).clamp(50.0, 2700.0);
     let default_corr = if x_axis { 0.9992 } else { 0.9998 };
-    let corr: f64 = arg(&args, "--corr", default_corr);
+    // a correction, not another way to ask for a longer travel
+    let corr: f64 = arg::<f64>(&args, "--corr", default_corr).clamp(0.8, 1.2);
     let steps = (mm * STEPS_PER_MM * corr).round() as i32;
     let extra = (30.0 * STEPS_PER_MM * corr).round() as i32;
 

@@ -25,6 +25,8 @@ All notable changes to this project are documented here.
 ### Fixed
 
 - The tool window shows every tool of a file that uses more than fifteen, a page at a time (`PageUp` and `PageDown`), instead of only the first fifteen.
+- Closing or reopening the Offset Teach window no longer cuts the way home that had just been asked for: a new hand session waits for the one before to finish before it opens the link.
+- The bench tools of the protocol send nothing after a handshake that failed, the travel test keeps to the length of each axis and bounds its correction, and the node probe reads the token from EH3D_NODE_TOKEN instead of the command line.
 
 ## [0.3.7] - Say how a job ended and keep within the limits
 
