@@ -33,6 +33,9 @@ All notable changes to this project are documented here.
 - The record of a job holds the size and hash of what was loaded, also for a layer of a project, not of the file as it is on disk when the job starts.
 - The files taken out of a job archive are removed when the program closes.
 - The machine file is read with a byte order mark or a comment after a value, and an address taken away while another connection is chosen is emptied in the file.
+- drillpro-console does --machine in the menu screens and --machines and --server-status, and refuses the picture options it cannot do; the help of drillpro-plan names the current folder as the default.
+- The Italian text for no sorting was in Spanish.
+- test.sh, test.bat and the documented checks build the console and the window, as the CI does.
 
 ## [0.3.7] - Say how a job ended and keep within the limits
 

@@ -24,7 +24,10 @@ struct Reference {
 }
 
 fn reference(name: &str) -> Option<Reference> {
-    let dir = std::env::var_os("EH3D_ORIGINAL_UI")?;
+    let Some(dir) = std::env::var_os("EH3D_ORIGINAL_UI") else {
+        eprintln!("SKIPPED {name}: EH3D_ORIGINAL_UI is not set, nothing is compared");
+        return None;
+    };
     let text = std::fs::read_to_string(Path::new(&dir).join(name)).ok()?;
     let mut blocks: Vec<Vec<Vec<char>>> = Vec::new();
     for line in text.lines() {

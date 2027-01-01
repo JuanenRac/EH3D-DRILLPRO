@@ -13,5 +13,7 @@ if not defined PRETTY_RUN if exist "%~dp0tools\pretty_run.py" (
 rem PRETTY_RUN_END
 cd /d "%~dp0"
 rem the workspace: the program and the protocol crate
-cargo test --workspace
+cargo test --workspace --features console
+if errorlevel 1 exit /b 1
+cargo test --workspace --features gui
 exit /b %ERRORLEVEL%
