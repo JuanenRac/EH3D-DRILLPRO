@@ -96,6 +96,8 @@ translations! { Text, tr, ALL_TEXTS;
     Stopped => ["Stopped (drivers off)", "Detenido (drivers apagados)", "Fermato (driver spenti)", "Gestoppt (Treiber aus)", "Arrêté (drivers coupés)", "Parado (drivers desligados)", "已停止（驱动器已关闭）", "停止しました（ドライバ off）"],
     ServerSilent => ["Server not answering. Esc: stop", "El servidor no responde. Esc: detener", "Il server non risponde. Esc: ferma", "Server antwortet nicht. Esc: stoppen", "Serveur muet. Échap : arrêter", "Servidor sem resposta. Esc: parar", "服务器无响应。Esc：停止", "サーバー応答なし。Esc：停止"],
     ServerSilentLeave => ["No answer: may still run. Esc: leave", "Sin respuesta: puede seguir. Esc: salir", "Nessuna risposta: può continuare. Esc: esci", "Keine Antwort: läuft evtl. weiter. Esc: zurück", "Sans réponse : peut continuer. Échap : quitter", "Sem resposta: pode continuar. Esc: sair", "无响应：可能仍在运行。Esc：退出", "応答なし：動作中の可能性。Esc：戻る"],
+    StopNotDelivered => ["STOP NOT SENT: machine may run. Use E-stop. Close again to leave", "PARADA SIN ENTREGAR: use la seta. Cierre otra vez para salir", "STOP NON CONSEGNATO: usare il fungo. Chiudere ancora per uscire", "STOPP NICHT ZUGESTELLT: Not-Aus! Erneut schließen zum Beenden", "ARRÊT NON TRANSMIS : arrêt d'urgence ! Refermer pour quitter", "PARAGEM NÃO ENTREGUE: use a emergência. Feche de novo para sair", "停止指令未送达：请按急停。再次关闭即退出", "停止が未送達：非常停止を使用。もう一度閉じると終了"],
+    FailStopNotConfirmed => ["STOP NOT CONFIRMED: use the physical emergency stop", "PARADA NO CONFIRMADA: use la parada de emergencia física", "STOP NON CONFERMATO: usare l'arresto di emergenza fisico", "STOPP NICHT BESTÄTIGT: den Not-Aus an der Maschine benutzen", "ARRÊT NON CONFIRMÉ : utilisez l'arrêt d'urgence physique", "PARAGEM NÃO CONFIRMADA: use a paragem de emergência física", "停止未确认：请使用实体急停按钮", "停止未確認：本体の非常停止ボタンを使用してください"],
     LinkFailed => ["Connection failed", "Fallo de conexión", "Connessione fallita", "Verbindung fehlgeschlagen", "Échec de la connexion", "Falha na ligação", "连接失败", "接続に失敗しました"],
     LblLink => ["Link", "Enlace", "Collegamento", "Verbindung", "Liaison", "Ligação", "连接", "接続"],
     LblItems => ["Steps of the job", "Pasos del trabajo", "Passi del lavoro", "Arbeitsschritte", "Étapes du travail", "Passos do trabalho", "作业步骤", "作業ステップ"],
@@ -174,6 +176,10 @@ const FAILED_WHOLE: [Text; 9] = [
 pub fn failure_text(lang: Lang, why: &str) -> String {
     if lang == Lang::En {
         return why.to_string();
+    }
+    // what follows it is the cause, as it came
+    if let Some(cause) = why.strip_prefix(tr(Lang::En, Text::FailStopNotConfirmed)) {
+        return format!("{}{cause}", tr(lang, Text::FailStopNotConfirmed));
     }
     if let Some(k) = FAILED_WHOLE.into_iter().find(|k| tr(Lang::En, *k) == why) {
         return tr(lang, k).to_string();

@@ -24,7 +24,7 @@ use crossterm::terminal::{
 use crate::app::Input;
 use crate::i18n::fold_key;
 use crate::screen::{Screen, COLS, CONTINUATION, ROWS};
-use crate::textapp::{Guarded, KeyGuard, TextApp};
+use crate::textapp::{CloseGate, Guarded, KeyGuard, TextApp};
 
 /// The terminal's own 16 colours in the order of the CGA palette the screen uses (CGA blue is ANSI 4, and so on).
 const ANSI: [u8; 16] = [0, 4, 2, 6, 1, 5, 3, 7, 8, 12, 10, 14, 9, 13, 11, 15];
@@ -125,6 +125,12 @@ pub fn run<A: TextApp>(mut app: A, settings: &str) -> io::Result<()> {
     let result = event_loop(&mut app, settings, &mut out);
     let _ = execute!(out, Show, DisableMouseCapture, LeaveAlternateScreen);
     let _ = disable_raw_mode();
+    if crate::runner::stops_undelivered() > 0 {
+        eprintln!(
+            "{}",
+            crate::texts::tr(app.lang(), crate::texts::Text::StopNotDelivered)
+        );
+    }
     result
 }
 
@@ -133,6 +139,7 @@ fn event_loop<A: TextApp>(app: &mut A, settings: &str, out: &mut io::Stdout) -> 
     let mut last_frame = String::new();
     let mut lang = app.lang();
     let mut guard = KeyGuard::default();
+    let mut gate = CloseGate::default();
     loop {
         let size = crossterm::terminal::size()?;
         let origin = origin_for(size);
@@ -143,6 +150,7 @@ fn event_loop<A: TextApp>(app: &mut A, settings: &str, out: &mut io::Stdout) -> 
             format!("\x1b[2J\x1b[1;1H{said}")
         } else {
             app.render(&mut screen);
+            gate.show(&mut screen, app.lang(), crate::runner::stops_undelivered());
             ansi_frame(&screen, origin)
         };
         if frame != last_frame {
@@ -155,7 +163,7 @@ fn event_loop<A: TextApp>(app: &mut A, settings: &str, out: &mut io::Stdout) -> 
             last_frame = frame;
         }
         let busy = app.tick();
-        if app.wants_quit() {
+        if app.wants_quit() && gate.quit(app, crate::runner::stops_undelivered()) {
             return Ok(());
         }
         if app.lang() != lang {
@@ -167,7 +175,13 @@ fn event_loop<A: TextApp>(app: &mut A, settings: &str, out: &mut io::Stdout) -> 
             match event::read()? {
                 Event::Key(k) => {
                     if k.code == KeyCode::Char('c') && k.modifiers.contains(KeyModifiers::CONTROL) {
-                        return Ok(());
+                        // a release of the same keys is not a second asking
+                        if k.kind != KeyEventKind::Release
+                            && gate.close(crate::runner::stops_undelivered())
+                        {
+                            return Ok(());
+                        }
+                        continue;
                     }
                     if k.code == KeyCode::Char('s') && k.modifiers.contains(KeyModifiers::CONTROL) {
                         app.save_project();

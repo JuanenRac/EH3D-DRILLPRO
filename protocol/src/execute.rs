@@ -75,16 +75,14 @@ pub fn run_items_resting<T: Transport>(
 ) -> Result<Outcome, MachineError> {
     for (i, item) in items.iter().enumerate() {
         if hooks.cancelled() {
-            m.emergency_stop();
-            return Ok(Outcome::Cancelled);
+            return stopped(m);
         }
         hooks.progress(i, items.len());
         let result = match item {
             Item::Steps(steps) => match run_in_pieces(m, steps, hooks) {
                 Ok(true) => Ok(()),
                 Ok(false) => {
-                    m.emergency_stop();
-                    return Ok(Outcome::Cancelled);
+                    return stopped(m);
                 }
                 Err(e) => Err(e),
             },
@@ -93,15 +91,13 @@ pub fn run_items_resting<T: Transport>(
             // arrive. A search that never sees it is an error (`Search`) or just the end of a blind run (`Seek`).
             Item::Search(steps) if m.home_signal() => {
                 if hooks.cancelled() {
-                    m.emergency_stop();
-                    return Ok(Outcome::Cancelled);
+                    return stopped(m);
                 }
                 let short = hinted(m, steps).filter(|&n| n < steps.len());
                 let first = short.map_or(steps.as_slice(), |n| &steps[..n]);
                 match search_in_pieces(m, first, hooks) {
                     Ok(Homing::Cancelled) => {
-                        m.emergency_stop();
-                        return Ok(Outcome::Cancelled);
+                        return stopped(m);
                     }
                     Ok(Homing::Reached) => Ok(()),
                     // the distance was wrong (the axis was further than the position said): try again with the whole search
@@ -110,8 +106,7 @@ pub fn run_items_resting<T: Transport>(
                             Ok(Homing::Reached) => Ok(()),
                             Ok(Homing::NotReached) => Err(MachineError::HomeNotFound),
                             Ok(Homing::Cancelled) => {
-                                m.emergency_stop();
-                                return Ok(Outcome::Cancelled);
+                                return stopped(m);
                             }
                             Err(e) => Err(e),
                         }
@@ -123,15 +118,13 @@ pub fn run_items_resting<T: Transport>(
             Item::Search(steps) => match run_in_pieces(m, steps, hooks) {
                 Ok(true) => Ok(()),
                 Ok(false) => {
-                    m.emergency_stop();
-                    return Ok(Outcome::Cancelled);
+                    return stopped(m);
                 }
                 Err(e) => Err(e),
             },
             Item::Seek(steps) if m.home_signal() => {
                 if hooks.cancelled() {
-                    m.emergency_stop();
-                    return Ok(Outcome::Cancelled);
+                    return stopped(m);
                 }
                 // already on all three switches: nothing to search
                 match m.read_inputs() {
@@ -146,8 +139,7 @@ pub fn run_items_resting<T: Transport>(
                         match sent {
                             Ok(true) => Ok(()),
                             Ok(false) => {
-                                m.emergency_stop();
-                                return Ok(Outcome::Cancelled);
+                                return stopped(m);
                             }
                             Err(e) => Err(e),
                         }
@@ -158,8 +150,7 @@ pub fn run_items_resting<T: Transport>(
             Item::Seek(steps) => match run_in_pieces(m, steps, hooks) {
                 Ok(true) => Ok(()),
                 Ok(false) => {
-                    m.emergency_stop();
-                    return Ok(Outcome::Cancelled);
+                    return stopped(m);
                 }
                 Err(e) => Err(e),
             },
@@ -178,8 +169,7 @@ pub fn run_items_resting<T: Transport>(
                             };
                             let seen = match moved {
                                 Ok(false) => {
-                                    m.emergency_stop();
-                                    return Ok(Outcome::Cancelled);
+                                    return stopped(m);
                                 }
                                 Ok(true) => m.read_inputs(),
                                 Err(e) => Err(e),
@@ -208,8 +198,7 @@ pub fn run_items_resting<T: Transport>(
             Item::Latch(ops) => match m.run_ops_unless(ops, &mut || hooks.cancelled()) {
                 Ok(true) => Ok(()),
                 Ok(false) => {
-                    m.emergency_stop();
-                    return Ok(Outcome::Cancelled);
+                    return stopped(m);
                 }
                 Err(e) => Err(e),
             },
@@ -220,8 +209,7 @@ pub fn run_items_resting<T: Transport>(
                     let mut left = u64::from(*wait_ms) * 1000;
                     while left > 0 {
                         if hooks.cancelled() {
-                            m.emergency_stop();
-                            return Ok(Outcome::Cancelled);
+                            return stopped(m);
                         }
                         let piece = left.min(50_000);
                         m.sleep_us(piece);
@@ -236,15 +224,13 @@ pub fn run_items_resting<T: Transport>(
                     let _ = m.keep_alive();
                 });
                 if !go_on {
-                    m.emergency_stop();
-                    return Ok(Outcome::Cancelled);
+                    return stopped(m);
                 }
                 Ok(())
             }
         };
         if let Err(e) = result {
-            m.emergency_stop();
-            return Err(e);
+            return Err(stopped_after(m, e));
         }
         // the fault line is looked at with the head clear of the work, after each hole or path: a control unit that stopped by itself does not move
         // the axes, and the job would go on counting holes that were never drilled
@@ -252,12 +238,10 @@ pub fn run_items_resting<T: Transport>(
             match faulted(m) {
                 Ok(false) => {}
                 Ok(true) => {
-                    m.emergency_stop();
-                    return Err(MachineError::Fault);
+                    return Err(stopped_after(m, MachineError::Fault));
                 }
                 Err(e) => {
-                    m.emergency_stop();
-                    return Err(e);
+                    return Err(stopped_after(m, e));
                 }
             }
         }
@@ -265,18 +249,34 @@ pub fn run_items_resting<T: Transport>(
             match rest_here(m, &items[..=i], hooks) {
                 Ok(true) => {}
                 Ok(false) => {
-                    m.emergency_stop();
-                    return Ok(Outcome::Cancelled);
+                    return stopped(m);
                 }
                 Err(e) => {
-                    m.emergency_stop();
-                    return Err(e);
+                    return Err(stopped_after(m, e));
                 }
             }
         }
     }
     hooks.progress(items.len(), items.len());
     Ok(Outcome::Completed)
+}
+
+/// Stops the machine for a cancel: the run is `Cancelled` only when the orders of the stop were sent.
+fn stopped<T: Transport>(m: &mut Machine<T>) -> Result<Outcome, MachineError> {
+    m.emergency_stop();
+    match m.stop_failure() {
+        None => Ok(Outcome::Cancelled),
+        Some(why) => Err(MachineError::StopNotConfirmed(why.to_string())),
+    }
+}
+
+/// Stops the machine after `cause`, which is what is told, unless the stop itself is not confirmed.
+fn stopped_after<T: Transport>(m: &mut Machine<T>, cause: MachineError) -> MachineError {
+    m.emergency_stop();
+    match m.stop_failure() {
+        None => cause,
+        Some(why) => MachineError::StopNotConfirmed(format!("{cause}; {why}")),
+    }
 }
 
 /// The spindle as the items already run have left it, with what it takes to stop it and to bring it back exactly as it was.

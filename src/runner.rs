@@ -20,7 +20,7 @@ use crate::protocol::connection::ConnectionConfig;
 use crate::protocol::execute::{run_items, run_items_resting, Hooks, Outcome, Rest};
 use crate::protocol::job::{Item, JobBuilder, JobMachine, Pause};
 use crate::protocol::motion::{rapid_xy, z_move};
-use crate::protocol::safety::{Machine, Verified};
+use crate::protocol::safety::{Machine, MachineError, Verified};
 use crate::server_link::path_segment;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -132,9 +132,33 @@ struct Shared {
     answering: Mutex<Option<String>>,
     /// A job on the server goes on when this program closes; only the following of it ends.
     stop_following: AtomicBool,
+    /// A stop was asked for a job on the server and the server has not taken it: it is counted in [`UNDELIVERED`].
+    undelivered: AtomicBool,
+}
+
+/// The stops for jobs on the server that the server has not taken yet, of every run of this program.
+static UNDELIVERED: AtomicUsize = AtomicUsize::new(0);
+
+/// How many stops are still on their way to the server. While it is not zero the program must not be closed as if the machine were stopped: the
+/// thread that delivers them ends with the program.
+pub fn stops_undelivered() -> usize {
+    UNDELIVERED.load(Ordering::SeqCst)
 }
 
 impl Shared {
+    fn stop_wanted(&self) {
+        if !self.undelivered.swap(true, Ordering::SeqCst) {
+            UNDELIVERED.fetch_add(1, Ordering::SeqCst);
+        }
+    }
+
+    /// The server took the stop, or there is no job left to stop.
+    fn stop_settled(&self) {
+        if self.undelivered.swap(false, Ordering::SeqCst) {
+            UNDELIVERED.fetch_sub(1, Ordering::SeqCst);
+        }
+    }
+
     fn set(&self, s: RunState) {
         if let Ok(mut g) = self.state.lock() {
             *g = s;
@@ -232,6 +256,7 @@ impl RealRun {
             asked: Mutex::new(None),
             answering: Mutex::new(None),
             stop_following: AtomicBool::new(false),
+            undelivered: AtomicBool::new(false),
         });
         let worker = shared.clone();
         let handle = thread::spawn(move || {
@@ -262,7 +287,12 @@ impl RealRun {
                     Err(p) => {
                         // the machine is stopped before the run is said to have failed
                         machine.emergency_stop();
-                        Err(format!("internal error: {}", crate::crash::text_of(&*p)))
+                        let panic = format!("internal error: {}", crate::crash::text_of(&*p));
+                        Err(match machine.stop_failure() {
+                            None => panic,
+                            Some(why) => MachineError::StopNotConfirmed(format!("{panic}; {why}"))
+                                .to_string(),
+                        })
                     }
                 }
             });
@@ -332,6 +362,7 @@ impl RealRun {
             asked: Mutex::new(None),
             answering: Mutex::new(None),
             stop_following: AtomicBool::new(false),
+            undelivered: AtomicBool::new(false),
         });
         let worker = shared.clone();
         let handle = thread::spawn(move || {
@@ -344,6 +375,8 @@ impl RealRun {
             if let Err(why) = result {
                 worker.set(RunState::Failed(why));
             }
+            // the following is over: the job ended, the server has not got it any more or it never started
+            worker.stop_settled();
         });
         RealRun {
             shared,
@@ -444,7 +477,20 @@ impl RealRun {
 
     /// Stops the machine (drivers off). The state becomes `Cancelled` once it has stopped.
     pub fn cancel(&self) {
+        let on_the_way = self.on_server && !self.finished();
+        if on_the_way {
+            self.shared.stop_wanted();
+        }
         self.shared.cancel.store(true, Ordering::SeqCst);
+        // it may have ended meanwhile, with nothing left to settle it
+        if on_the_way && self.finished() {
+            self.shared.stop_settled();
+        }
+    }
+
+    /// Whether the stop of this job is still on its way to the server.
+    pub fn stop_undelivered(&self) -> bool {
+        self.shared.undelivered.load(Ordering::SeqCst)
     }
 
     pub fn finished(&self) -> bool {
@@ -477,8 +523,6 @@ impl Drop for RealRun {
 
 /// How long leaving a job waits for its stop to reach the server.
 const STOP_WAIT: Duration = Duration::from_secs(2);
-/// How many times a stop is still asked after the screen that followed the job was left.
-const STOP_TRIES_AFTER_LEAVING: u32 = 120;
 
 /// The program's step in its own plan that matches what the server reports: for a drilling job the end of the last hole done, for any job
 /// the same fraction of the items.
@@ -614,22 +658,22 @@ fn follow_on_server(
     }
     let mut cancelled = false;
     let mut machine_stopped = false;
-    let mut left_tries = 0u32;
     let mut lost = 0u32;
     // the node of the drill head, when the machine has one, is asked from time to time: a machine without one (404) or a node that does not answer is let go
     let (mut turn, mut head_failures) = (0u32, 0u32);
     loop {
         // the stop goes first; it is asked again at every turn until the server has taken it (or says the job is already over)
         let stop_pending = shared.cancel.load(Ordering::SeqCst) && !cancelled;
-        if shared.stop_following.load(Ordering::SeqCst) {
-            if !stop_pending || left_tries >= STOP_TRIES_AFTER_LEAVING {
-                return Ok(());
-            }
-            left_tries += 1;
+        // once the screen is left, a stop is asked for as long as the program runs: giving up would lose it in silence
+        if shared.stop_following.load(Ordering::SeqCst) && !stop_pending {
+            return Ok(());
         }
         if stop_pending {
             match client.call("POST", &cancel_path, None) {
-                Ok((200..=299 | 404 | 409, _)) => cancelled = true,
+                Ok((200..=299 | 404 | 409, _)) => {
+                    cancelled = true;
+                    shared.stop_settled();
+                }
                 // the cancel is not taken: the machine itself is told to stop, once
                 _ if !machine_stopped => {
                     machine_stopped =
@@ -741,6 +785,15 @@ enum TeachCmd {
     End,
     /// Stop at once.
     Cancel,
+}
+
+/// Stops a head moved by hand; the session has failed, not finished, when the orders of the stop did not all leave.
+fn stop_by_hand<T: crate::protocol::Transport>(machine: &mut Machine<T>) -> Result<(), String> {
+    machine.emergency_stop();
+    match machine.stop_failure() {
+        None => Ok(()),
+        Some(why) => Err(MachineError::StopNotConfirmed(why.to_string()).to_string()),
+    }
 }
 
 struct NoDialogs(Arc<AtomicBool>);
@@ -921,8 +974,7 @@ impl TeachSession {
                     match next {
                         Ok(TeachCmd::Jog(..)) if cn.load(Ordering::SeqCst) => {
                             // the session was dropped: what is still queued never runs
-                            machine.emergency_stop();
-                            return Ok(());
+                            return stop_by_hand(&mut machine);
                         }
                         Ok(TeachCmd::Jog(dx, dy, dz)) => {
                             let (to, new_z) =
@@ -947,10 +999,7 @@ impl TeachSession {
                             moving.fetch_sub(1, Ordering::SeqCst);
                         }
                         Ok(TeachCmd::End) | Err(_) => break,
-                        Ok(TeachCmd::Cancel) => {
-                            machine.emergency_stop();
-                            return Ok(());
-                        }
+                        Ok(TeachCmd::Cancel) => return stop_by_hand(&mut machine),
                     }
                 }
                 if z > 0.0 {
@@ -1304,5 +1353,38 @@ mod server_stop_tests {
         assert!(text.contains(" connection=\"demo\" "), "{text}");
         assert!(text.contains(" end run="), "{text}");
         let _ = std::fs::remove_dir_all(&folder);
+    }
+}
+
+#[cfg(test)]
+mod undelivered_stop_tests {
+    use super::*;
+
+    #[test]
+    fn a_stop_for_a_server_that_does_not_answer_is_counted_until_the_run_is_over() {
+        // a port nobody listens on
+        let address = std::net::TcpListener::bind("127.0.0.1:0")
+            .and_then(|l| l.local_addr())
+            .unwrap()
+            .to_string();
+        let config = ConnectionConfig {
+            kind: crate::protocol::connection::Kind::Server,
+            server_address: address,
+            server_machine: "m".into(),
+            server_token: "t".into(),
+            ..Default::default()
+        };
+        let run = RealRun::start_on_server(config, serde_json::json!({"kind": "drill"}), vec![], 1);
+        run.cancel();
+        let limit = std::time::Instant::now() + Duration::from_secs(60);
+        while !run.finished() {
+            assert!(std::time::Instant::now() < limit, "{:?}", run.state());
+            thread::sleep(Duration::from_millis(5));
+        }
+        // the job was never made: nothing is left to stop
+        while run.stop_undelivered() {
+            assert!(std::time::Instant::now() < limit, "never settled");
+            thread::sleep(Duration::from_millis(5));
+        }
     }
 }

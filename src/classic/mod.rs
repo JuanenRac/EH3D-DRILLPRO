@@ -953,6 +953,11 @@ impl<E: ClassicEngine> TextApp for ClassicApp<E> {
         self.quit
     }
 
+    fn keep_open(&mut self) -> bool {
+        self.quit = false;
+        true
+    }
+
     fn field_state(&self) -> Option<crate::textapp::FieldState> {
         self.active_edit().map(|e| crate::textapp::FieldState {
             selected: e.selected_text().is_some(),

@@ -70,6 +70,10 @@ pub trait TextApp {
     fn scroll(&mut self, _lines: isize) {}
     fn lang(&self) -> Lang;
     fn wants_quit(&self) -> bool;
+    /// Takes back a quit the application asked for, because something must be said first. `false` when the application cannot take it back.
+    fn keep_open(&mut self) -> bool {
+        false
+    }
     /// Keeps the work in the `.eh3d` project it was opened from (Ctrl+S). Nothing happens without one.
     fn save_project(&mut self) {}
     /// The field being edited, when there is one.
@@ -93,4 +97,58 @@ pub trait TextApp {
         None
     }
     fn set_fullscreen(&mut self, _on: bool) {}
+}
+
+/// Holds the program open while a stop is still on its way to the server (see [`crate::runner::stops_undelivered`]): closing would end the thread that
+/// delivers it. The person is told, and asking a second time leaves anyway.
+#[derive(Debug, Default)]
+pub struct CloseGate {
+    warned: bool,
+    /// A quit the application could not take back: it waits for the stop, and is not a second asking.
+    parked: bool,
+}
+
+impl CloseGate {
+    /// The window's close button or Ctrl+C: whether to leave now.
+    pub fn close(&mut self, undelivered: usize) -> bool {
+        if undelivered == 0 || self.warned {
+            return true;
+        }
+        self.warned = true;
+        false
+    }
+
+    /// The application asks to quit (its own menu): whether to leave now.
+    pub fn quit<A: TextApp + ?Sized>(&mut self, app: &mut A, undelivered: usize) -> bool {
+        if undelivered == 0 {
+            return true;
+        }
+        if self.parked {
+            return false;
+        }
+        if self.warned {
+            return true;
+        }
+        self.warned = true;
+        self.parked = !app.keep_open();
+        false
+    }
+
+    /// Draws the warning while a close is held.
+    pub fn show(&mut self, screen: &mut Screen, lang: Lang, undelivered: usize) {
+        if undelivered == 0 {
+            *self = Self::default();
+        }
+        if self.warned {
+            let line = crate::texts::tr(lang, crate::texts::Text::StopNotDelivered);
+            let n = crate::i18n::str_width(line);
+            crate::classic::ui::alert_strip(
+                screen,
+                40usize.saturating_sub(n / 2 + 1),
+                2,
+                n + 2,
+                line,
+            );
+        }
+    }
 }

@@ -16,7 +16,7 @@ use eframe::egui::{
 use crate::app::Input;
 use crate::i18n::Lang;
 use crate::screen::{Screen, COLS, CONTINUATION, PALETTE, ROWS};
-use crate::textapp::TextApp;
+use crate::textapp::{CloseGate, TextApp};
 
 pub const CELL_W: f32 = 10.0;
 pub const CELL_H: f32 = 20.0;
@@ -137,6 +137,8 @@ fn without_held_repeats(events: Vec<egui::Event>) -> Vec<egui::Event> {
 }
 
 struct Gui<A: TextApp> {
+    /// Holds the window while a stop is on its way to the server.
+    gate: CloseGate,
     capture: Option<Capture>,
     done: std::sync::Arc<std::sync::atomic::AtomicBool>,
     frame: u32,
@@ -451,8 +453,12 @@ impl<A: TextApp> eframe::App for Gui<A> {
             self.translate_events(&ctx);
         }
         let busy = self.app.tick();
-        if self.app.wants_quit() {
+        let undelivered = crate::runner::stops_undelivered();
+        if self.app.wants_quit() && self.gate.quit(&mut self.app, undelivered) {
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+        }
+        if ctx.input(|i| i.viewport().close_requested()) && !self.gate.close(undelivered) {
+            ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
         }
         if self.app.lang() != self.lang_saved {
             self.lang_saved = self.app.lang();
@@ -463,6 +469,8 @@ impl<A: TextApp> eframe::App for Gui<A> {
             self.started.elapsed().as_millis(),
         ));
         self.app.render(&mut self.screen);
+        self.gate
+            .show(&mut self.screen, self.app.lang(), undelivered);
         let (clicked, resp) = egui::Frame::NONE
             .fill(Color32::BLACK)
             .show(ui, |ui| self.paint(ui))
@@ -566,6 +574,7 @@ pub fn run_capture_icon<A: TextApp + 'static>(
         Box::new(move |cc| {
             install_fonts(&cc.egui_ctx);
             Ok(Box::new(Gui {
+                gate: CloseGate::default(),
                 capture,
                 done: Default::default(),
                 frame: 0,
