@@ -166,6 +166,7 @@ fn the_screens_open_the_first_drill_layer_and_keep_its_plan() {
     let path = project(dir.path());
     let mut modern = App::new(Lang::En, &data());
     modern.load_file(&path);
+    modern.handle(Input::Enter);
     let shown = text(&modern);
     assert!(shown.contains("plated.drl"), "{shown}");
     assert!(shown.contains("layer 1 of 2"), "{shown}");
@@ -179,6 +180,7 @@ fn the_screens_open_the_first_drill_layer_and_keep_its_plan() {
     write_job(&path, OTHER);
     let mut classic = ClassicApp::new(Lang::En, &data());
     classic.load_file(&path);
+    classic.handle(Input::Enter);
     let shown = text(&classic);
     assert!(shown.contains("OUT OF DATE"), "{shown}");
     classic.save_project();
@@ -247,6 +249,7 @@ fn two_layers_with_the_same_stem_each_keep_their_own_plan() {
     // the screen that opens the project keeps the plan under the same name
     let mut app = App::new(Lang::En, &data());
     app.load_file(&path);
+    app.handle(Input::Enter);
     app.save_project();
     let shown = text(&app);
     assert!(shown.contains("drill+board.drl.txt"), "{shown}");
@@ -288,6 +291,7 @@ fn the_screen_says_when_keeping_a_plan_removed_the_signature_of_the_project() {
         .unwrap();
     let mut app = App::new(Lang::En, &data());
     app.load_file(&path);
+    app.handle(Input::Enter);
     // the screen asks first, and nothing is written until the person agrees
     let before = std::fs::read(&path).unwrap();
     app.save_project();
@@ -308,6 +312,7 @@ fn the_screen_says_when_keeping_a_plan_removed_the_signature_of_the_project() {
     // opening again forgets the question
     app.save_project();
     app.load_file(&path);
+    app.handle(Input::Enter);
     assert!(!app.is_asking());
     app.handle(Input::Char('y'));
     assert_eq!(std::fs::read(&path).unwrap(), before);
@@ -336,6 +341,7 @@ fn the_classic_screen_asks_before_removing_a_signature() {
         .unwrap();
     let mut classic = ClassicApp::new(Lang::En, &data());
     classic.load_file(&path);
+    classic.handle(Input::Enter);
     let before = std::fs::read(&path).unwrap();
     classic.save_project();
     let shown = text(&classic);
@@ -374,6 +380,7 @@ fn a_project_another_program_saved_is_not_written_over_and_can_be_read_again() {
     let path = project(dir.path());
     let mut app = App::new(Lang::En, &data());
     app.load_file(&path);
+    app.handle(Input::Enter);
     saved_by_another(&path, "{\"made\":1}");
     let bytes = std::fs::read(&path).unwrap();
     app.save_project();
@@ -414,6 +421,7 @@ fn a_copy_under_another_name_takes_the_plan_and_never_writes_over_a_file() {
     let path = project(dir.path());
     let mut app = App::new(Lang::En, &data());
     app.load_file(&path);
+    app.handle(Input::Enter);
     saved_by_another(&path, "{\"made\":2}");
     let bytes = std::fs::read(&path).unwrap();
     app.save_project();
@@ -457,6 +465,7 @@ fn a_save_by_another_program_while_a_question_waits_refuses_the_agreed_write() {
         .unwrap();
     let mut app = App::new(Lang::En, &data());
     app.load_file(&path);
+    app.handle(Input::Enter);
     app.save_project();
     assert!(app.is_asking());
     saved_by_another(&path, "{\"made\":3}");
@@ -477,6 +486,7 @@ fn the_classic_screen_says_a_project_was_saved_by_another_in_the_eight_languages
         let path = project(dir.path());
         let mut classic = ClassicApp::new(lang, &data());
         classic.load_file(&path);
+        classic.handle(Input::Enter);
         saved_by_another(&path, "{\"made\":4}");
         let bytes = std::fs::read(&path).unwrap();
         classic.save_project();

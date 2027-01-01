@@ -112,7 +112,8 @@ translations! { CText, ctr, ALL_CTEXTS;
     // ---- Panelization
     PzTitle => ["Panelization", "Panelización", "Panelizzazione", "Nutzenfertigung", "Panélisation", "Painelização", "拼板", "面付け"],
     PzBoard => ["Board", "Placa", "Piastra", "Platte", "Plaque", "Placa", "板", "基板"],
-    PzSpacing => ["Spacing", "Separación", "Distanza", "Abstand", "Écart", "Distância", "间距", "間隔"],
+    PzStep => ["Step", "Paso", "Passo", "Schritt", "Pas", "Passo", "步距", "ピッチ"],
+    PzOverlap => ["Step under board: overlap!", "Paso menor que placa: ¡solapa!", "Passo < piastra: sovrapposte!", "Schritt < Platte: Überlappung!", "Pas < plaque : chevauchement !", "Passo < placa: sobrepostas!", "步距小于板子：会重叠！", "ピッチが基板未満：重なります"],
     PzNumber => ["Number", "Número", "Numero", "Anzahl", "Nombre", "Número", "数量", "数"],
     PzCalc => ["~C~alc.", "~C~alc.", "~C~alc.", "~B~erech.", "~C~alc.", "~C~alc.", "计算(~C~)", "計算(~C~)"],
 

@@ -71,6 +71,8 @@ pub struct Options {
     /// The folder of the configuration and the tool table.
     pub data: PathBuf,
     pub file: Option<PathBuf>,
+    /// The drill layer of the job of a project or of an archive (`--layer NAME`), so that it is not asked.
+    pub layer: Option<String>,
     /// The machine file to use instead of the default one.
     pub connection: Option<PathBuf>,
     /// The menu-driven interface instead of the classic screens.
@@ -109,11 +111,13 @@ pub fn check_args(args: &[String]) -> Check {
     }
     let mut args = args.iter();
     let mut file = false;
+    let mut layer = false;
     while let Some(a) = args.next() {
         match a.as_str() {
             "--dump" | "--machines" | "--server-status" | "--modern" | "--classic" => {}
             "--lang" | "--data" | "--drill-format" | "--connection" | "--machine" | "--keys"
-            | "--shot" | "--point" | "--wait" => {
+            | "--shot" | "--point" | "--wait" | "--layer" => {
+                layer |= a == "--layer";
                 let Some(v) = args.next().filter(|v| !v.starts_with("--")) else {
                     return Check::Wrong(format!("{a} needs a value"));
                 };
@@ -140,6 +144,9 @@ pub fn check_args(args: &[String]) -> Check {
             other if file => return Check::Wrong(format!("{other}: only one file can be given")),
             _ => file = true,
         }
+    }
+    if layer && !file {
+        return Check::Wrong("--layer needs a file".into());
     }
     Check::Run
 }
@@ -176,6 +183,7 @@ pub fn parse_from(
         lang: load_prefs(settings).lang.unwrap_or_default(),
         data: crate::config::find_data_dir(data_file),
         file: None,
+        layer: None,
         connection: None,
         modern: false,
         dump: false,
@@ -202,6 +210,7 @@ pub fn parse_from(
                 }
             }
             "--drill-format" => drill_format = Some(args.next().unwrap_or_default()),
+            "--layer" => o.layer = args.next(),
             "--connection" => o.connection = args.next().map(PathBuf::from),
             "--dump" => o.dump = true,
             "--machines" => o.machines = true,
@@ -260,6 +269,9 @@ pub fn start_classic<E: crate::classic::engine::ClassicEngine>(
     }
     let mut app = crate::classic::ClassicApp::with_engine(engine);
     app.set_machine_file(o.connection.clone());
+    if let Some(name) = &o.layer {
+        app.engine.want_layer(name);
+    }
     if let Some(f) = &o.file {
         if f.extension().is_some_and(|e| e.eq_ignore_ascii_case("zip")) {
             app.load_zip(f);

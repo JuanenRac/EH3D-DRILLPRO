@@ -172,6 +172,8 @@ enum ToolFocus {
 
 pub(crate) struct ToolDlg {
     rows: Vec<ToolRow>,
+    /// The page of fifteen places that is shown.
+    page: usize,
     focus: ToolFocus,
     edit: Option<LineEdit>,
     error: Option<String>,
@@ -249,6 +251,7 @@ impl<E: ClassicEngine> ClassicApp<E> {
     pub(crate) fn handle_input(&mut self, input: Input) {
         if self.engine.project_prompt_open() {
             self.engine.project_prompt_input(input);
+            self.after_layer_choice();
             return;
         }
         match self.dialog {
@@ -537,6 +540,26 @@ impl<E: ClassicEngine> ClassicApp<E> {
                 _ => Flow::Stay,
             },
             _ => Flow::Stay,
+        }
+    }
+
+    /// Goes on with the load once the drill layer has been chosen (or leaves things as they were when it was not).
+    pub(crate) fn after_layer_choice(&mut self) {
+        if self.engine.project_prompt_open() {
+            return;
+        }
+        let from_window = std::mem::take(&mut self.tools_after_layer);
+        let Some(path) = self.engine.take_chosen() else {
+            return;
+        };
+        self.loaded_from(&path);
+        if matches!(self.dialog, Dialog::Format(_)) {
+            return;
+        }
+        if let Some(e) = self.engine.error() {
+            self.dialog = Dialog::Message(e.chars().take(140).collect());
+        } else if from_window {
+            self.dialog = self.open_tools();
         }
     }
 
@@ -1091,6 +1114,19 @@ impl<E: ClassicEngine> ClassicApp<E> {
             Kind::Drill => eh3d_archive::Kind::Drill,
             Kind::Route => eh3d_archive::Kind::Route,
         };
+        // several drill files: which one is asked, none is taken by itself
+        if let Ok(archive) = eh3d_archive::Archive::open(path) {
+            let names: Vec<String> = archive
+                .entries
+                .iter()
+                .filter(|e| e.kind == kind)
+                .map(|e| e.name.clone())
+                .collect();
+            if self.engine.offer_archive(path, &names) {
+                self.after_layer_choice();
+                return;
+            }
+        }
         let first = eh3d_archive::Archive::open(path)
             .map_err(String::from)
             .and_then(|a| {
@@ -1189,6 +1225,11 @@ impl<E: ClassicEngine> ClassicApp<E> {
 
     /// What follows the reading of a job file: the format window, the error or the tool data.
     fn after_job_load(&mut self, path: &std::path::Path) -> Flow {
+        // the layer of the job is asked first; the tool data follow the answer
+        if self.engine.project_prompt_open() {
+            self.tools_after_layer = true;
+            return Flow::Close;
+        }
         // a file refused for its number format asks for one
         if self.engine.format_refused() {
             return Flow::to(self.open_format(path));
@@ -1658,6 +1699,7 @@ impl<E: ClassicEngine> ClassicApp<E> {
     pub(crate) fn open_tools(&mut self) -> Dialog {
         Dialog::Tools(ToolDlg {
             rows: self.engine.tool_rows(),
+            page: 0,
             focus: ToolFocus::None,
             edit: None,
             error: None,
@@ -1718,6 +1760,7 @@ impl<E: ClassicEngine> ClassicApp<E> {
         d.focus = to;
         d.status = None;
         if let ToolFocus::Cell(r, c) = to {
+            d.page = r / TOOL_PAGE;
             let (max, ..) = tool_spec(self.engine.kind() == Kind::Route, c);
             d.edit = Some(LineEdit::new(&d.rows[r].cells[c], EditKind::Number, max));
         } else {
@@ -1793,6 +1836,18 @@ impl<E: ClassicEngine> ClassicApp<E> {
                 } else {
                     Flow::Close
                 }
+            }
+            Input::PageUp | Input::PageDown => {
+                if self.tool_commit(d) {
+                    let last = d.rows.len().saturating_sub(1) / TOOL_PAGE;
+                    d.page = if input == Input::PageUp {
+                        d.page.saturating_sub(1)
+                    } else {
+                        (d.page + 1).min(last)
+                    };
+                    d.focus = ToolFocus::None;
+                }
+                Flow::Stay
             }
             Input::Tab | Input::Right => {
                 self.tool_step(d, 1);
@@ -1928,8 +1983,18 @@ impl<E: ClassicEngine> ClassicApp<E> {
         } else {
             (14, 19, 48, 55, 62)
         };
-        for (i, row) in d.rows.iter().enumerate() {
-            let y = 4 + i;
+        let pages = d.rows.len().div_ceil(TOOL_PAGE);
+        if pages > 1 {
+            label(s, x + 2, 1, &format!("PgUp/PgDn {}/{pages}", d.page + 1));
+        }
+        for (i, row) in d
+            .rows
+            .iter()
+            .enumerate()
+            .skip(d.page * TOOL_PAGE)
+            .take(TOOL_PAGE)
+        {
+            let y = 4 + i % TOOL_PAGE;
             label(s, num_x, y, &format!("{:02}", i + 1));
             label(
                 s,
@@ -2790,12 +2855,14 @@ impl<E: ClassicEngine> ClassicApp<E> {
 
     pub(crate) fn open_panel(&mut self) -> Dialog {
         let (x0, y0, x1, y1) = self.engine.bounds().unwrap_or((0.0, 0.0, 0.0, 0.0));
+        // the step proposed leaves one millimetre between a copy and the next
+        let step = |board: f64| format!("{:06.2}", (board + 1.0).min(999.99));
         let mut d = PanelDlg {
             values: [
                 format!("{:06.2}", x1 - x0),
                 format!("{:06.2}", y1 - y0),
-                "01.00".into(),
-                "01.00".into(),
+                step(x1 - x0),
+                step(y1 - y0),
                 "0000".into(),
                 "0000".into(),
             ],
@@ -2818,13 +2885,12 @@ impl<E: ClassicEngine> ClassicApp<E> {
         Dialog::Panel(d)
     }
 
-    /// Copies that fit the working area (inferred from the original's figures: area / (board - spacing)).
+    /// Copies that fit the working area: the area over the step, the distance from one copy to the next.
     fn panel_calc(&self, d: &mut PanelDlg) {
         let num = |i: usize| -> f64 { d.values[i].trim().parse().unwrap_or(0.0) };
-        let n = |a: f64, b: f64, s: f64| {
-            let k = b - s;
-            if k > 0.0 {
-                (a / k).floor().clamp(0.0, 9999.0) as u32
+        let n = |area: f64, board: f64, step: f64| {
+            if board > 0.0 && step > 0.0 {
+                (area / step).floor().clamp(0.0, 9999.0) as u32
             } else {
                 0
             }
@@ -2841,7 +2907,7 @@ impl<E: ClassicEngine> ClassicApp<E> {
         // max chars, min, max, decimals, width
         match i {
             0 | 1 => (6, 0.0, 999.99, 2, 6),
-            2 | 3 => (5, 0.0, 99.99, 2, 5),
+            2 | 3 => (6, 0.0, 999.99, 2, 6),
             _ => (4, 0.0, 9999.0, 0, 4),
         }
     }
@@ -2913,17 +2979,16 @@ impl<E: ClassicEngine> ClassicApp<E> {
                         count <= 1 || (pitch > 0.0 && f64::from(count - 1) * pitch <= area)
                     };
                     if columns * rows > 1
-                        && !(fits(columns, num(0) - num(2), self.area.0)
-                            && fits(rows, num(1) - num(3), self.area.1))
+                        && !(fits(columns, num(2), self.area.0) && fits(rows, num(3), self.area.1))
                     {
                         d.error = Some(self.t(CText::InputError).to_string());
                         return Flow::Stay;
                     }
-                    // the copies are `pitch` apart: the board less the spacing, as the original's count works out
+                    // the step written is the distance from one copy to the next
                     self.panel = (columns * rows > 1).then_some(engine::Panel {
                         columns,
                         rows,
-                        pitch_mm: (num(0) - num(2), num(1) - num(3)),
+                        pitch_mm: (num(2), num(3)),
                         tabs: None,
                     });
                     Flow::Close
@@ -3012,8 +3077,8 @@ impl<E: ClassicEngine> ClassicApp<E> {
         let rows = [
             (6, CText::PzBoard, "X", 0usize, 6usize),
             (7, CText::PzBoard, "Y", 1, 6),
-            (9, CText::PzSpacing, "X", 2, 5),
-            (10, CText::PzSpacing, "Y", 3, 5),
+            (9, CText::PzStep, "X", 2, 6),
+            (10, CText::PzStep, "Y", 3, 6),
             (14, CText::PzNumber, "X", 4, 4),
             (15, CText::PzNumber, "Y", 5, 4),
         ];
@@ -3041,6 +3106,12 @@ impl<E: ClassicEngine> ClassicApp<E> {
             };
             button(s, x, y, 9, self.t(text), on, true);
             self.hit(x, y, 10, 2, Act::Dlg(b));
+        }
+        // a step shorter than the board puts a copy on top of the next: said, not refused
+        let num = |i: usize| d.values[i].trim().parse::<f64>().unwrap_or(0.0);
+        let overlaps = |axis: usize| num(4 + axis) > 1.0 && num(2 + axis) < num(axis);
+        if overlaps(0) || overlaps(1) {
+            s.text(25, 11, &fit_cells(self.t(CText::PzOverlap), 31), RED, GREY);
         }
         if let Some(e) = &d.error {
             s.text(25, 19, &e.chars().take(30).collect::<String>(), RED, GREY);
@@ -3146,11 +3217,14 @@ impl<E: ClassicEngine> ClassicApp<E> {
     }
 }
 
+/// The places of one page of the Tool Data window.
+const TOOL_PAGE: usize = 15;
+
 /// A heading of the Tool Data table: column, text, and the unit line (column, text) under it.
 type Heading = (usize, CText, Option<(usize, &'static str)>);
 
 /// Takes a file of a job archive out into the work folder of this run and says where it went.
-fn extract_to_temp(archive: &std::path::Path, name: &str) -> Result<PathBuf, String> {
+pub(crate) fn extract_to_temp(archive: &std::path::Path, name: &str) -> Result<PathBuf, String> {
     let dir = std::env::temp_dir().join(format!("eh3d-zip-{}", std::process::id()));
     eh3d_archive::Archive::open(archive)
         .and_then(|mut a| a.extract(name, &dir))
@@ -3190,4 +3264,91 @@ fn fit_cells(text: &str, width: usize) -> String {
         out.push(c);
     }
     out
+}
+
+#[cfg(test)]
+mod panel_step_tests {
+    use super::*;
+    use std::path::Path;
+
+    /// The Panelization dialog over T1.NCD, whose holes span 25.4 by 25.4 mm.
+    fn open() -> ClassicApp {
+        let mut a = ClassicApp::new(Lang::En, Path::new("testdata"));
+        a.load_file(Path::new("testdata/T1.NCD"));
+        a.handle(Input::Char('p'));
+        a
+    }
+
+    fn write(a: &mut ClassicApp, values: [(usize, &str); 4]) {
+        let Dialog::Panel(d) = &mut a.dialog else {
+            panic!("the Panelization dialog is not open")
+        };
+        for (i, v) in values {
+            d.values[i] = v.to_string();
+        }
+    }
+
+    fn text(a: &ClassicApp) -> String {
+        let mut s = Screen::default();
+        a.render(&mut s);
+        s.to_text()
+    }
+
+    #[test]
+    fn the_step_proposed_is_the_board_and_a_millimetre() {
+        let a = open();
+        let Dialog::Panel(d) = &a.dialog else {
+            panic!("the Panelization dialog is not open")
+        };
+        assert_eq!(&d.values[2..4], ["026.40", "026.40"]);
+        let fit = |area: f64| format!("{:04}", (area / 26.4).floor() as u32);
+        assert_eq!(d.values[4..6], [fit(a.area.0), fit(a.area.1)]);
+    }
+
+    #[test]
+    fn the_step_written_is_the_distance_from_one_copy_to_the_next() {
+        let mut a = open();
+        write(
+            &mut a,
+            [(2, "100.00"), (3, "090.00"), (4, "0003"), (5, "0002")],
+        );
+        a.handle(Input::Enter);
+        let p = a.panel.expect("the panel is set");
+        assert_eq!((p.columns, p.rows, p.pitch_mm), (3, 2, (100.0, 90.0)));
+    }
+
+    #[test]
+    fn copies_that_do_not_fit_the_table_with_that_step_are_refused() {
+        let mut a = open();
+        write(
+            &mut a,
+            [(2, "200.00"), (3, "090.00"), (4, "0004"), (5, "0001")],
+        );
+        a.handle(Input::Enter);
+        assert!(a.panel.is_none(), "{}", text(&a));
+        assert!(matches!(a.dialog, Dialog::Panel(_)));
+    }
+
+    #[test]
+    fn a_step_shorter_than_the_board_is_warned_and_still_accepted() {
+        let mut a = open();
+        assert!(!text(&a).contains("overlap"), "{}", text(&a));
+        write(
+            &mut a,
+            [(2, "020.00"), (3, "030.00"), (4, "0002"), (5, "0002")],
+        );
+        assert!(text(&a).contains("overlap"), "{}", text(&a));
+        // one copy along the short axis: nothing lies on top of anything
+        write(
+            &mut a,
+            [(2, "020.00"), (3, "030.00"), (4, "0001"), (5, "0002")],
+        );
+        assert!(!text(&a).contains("overlap"), "{}", text(&a));
+        write(
+            &mut a,
+            [(2, "020.00"), (3, "030.00"), (4, "0002"), (5, "0002")],
+        );
+        a.handle(Input::Enter);
+        assert_eq!(a.panel.map(|p| p.pitch_mm), Some((20.0, 30.0)));
+    }
 }

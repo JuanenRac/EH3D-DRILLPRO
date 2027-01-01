@@ -71,8 +71,9 @@ configuration folder (`%APPDATA%\EH3D`, `~/.config/eh3d`).
   separator is the pattern, or the file to open. The mouse wheel scrolls the list.
 * The form drives the job: `from` and `to` choose the vectors in the order of the file, the clip leaves out what ends
   outside the working area (the offset counts), and the Panelization dialog's Ok makes the copies (a tool at a time).
-  The copies are `board - spacing` apart: that is what the original's count of copies works out to on both axes of the one
-  figure that was checked.
+  The Step of the dialog is the distance from one copy to the next (not the gap between boards). It starts at the board
+  plus one millimetre; a step shorter than the board, with more than one copy on that axis, is warned as an overlap and
+  still accepted. The count proposed is the working area over the step.
 * The job window shows the planned position, tool, stroke, speeds, count and drilled depth.
 * The job asks the operator, as the original does: Attention! before the spindle starts, and Tool Change (the tool to put in,
   the length of the run, the spindle, the Z speed and the stroke) for every tool. `Enter` (or the letter of Ok) goes on; `Esc`
@@ -98,6 +99,6 @@ Bungard Elektronik.
 
 * The limits of the fields come from the comments of the configuration file (for example scale 0 to 10) and from what the
   machine accepts; the original's own limits have not been read from the program.
-* The count of copies of the panelization is inferred from one figure of the original. The Offset button only reports that it
-  is not available.
+* The Panelization dialog of the original has a Spacing figure; here it is a Step, a distance from copy to copy, so the
+  two dialogs do not take the same number. The Offset button only reports that it is not available.
 * The job window shows planned values, not the machine's own readings.
