@@ -19,6 +19,7 @@ All notable changes to this project are documented here.
 - **A step shorter than the board is warned as an overlap,** in eight languages, when there is more than one copy on that axis. It is not refused.
 - **The drill layer is chosen:** when the job of a project or a ZIP archive has several, the classic and the menu screens ask which one to open, in the eight languages; `--layer NAME` answers it in `drillpro`, `drillpro-console` and `drillpro-plan`. The screen names the layer that is open and the ones left out, also when a job on a real machine ends.
 - **The certificate of an HTTPS server in the machine file:** `server_tls_pin` holds the SHA-256 fingerprint of the certificate of a server written `https://` in `server_address` and is passed to the client of the server; until now such an address could not be used. A value that is not a fingerprint is refused. Not tried against a server.
+- The words of the new error 18 of the node: the machine was stopped from the panel of the node.
 - **The certificate of the node of the drill head in the machine file:** `head_certificate` holds the SHA-256 fingerprint of the certificate of a node written `https://` in `head_address`; a wrong value is refused, and clearing it takes the line out of the file. Not tried on a board.
 
 ### Fixed
