@@ -36,6 +36,8 @@ server_timeout_s = 15
 server_retries = 2
 # Look for the server on the local network (on or off).
 server_mdns = off
+# With a server_address written https://, the SHA-256 fingerprint of the certificate of the server (several: separated by commas). Without it nothing is sent.
+# server_tls_pin =
 
 # --- The node of the drill head (EH3D-NODE-BUNGARD-AUX: camera, measure of the table, spindle), used by the modern interface ----------
 # head_node: off, direct (the program asks the node) or server (the EH3D server asks it).

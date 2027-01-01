@@ -125,14 +125,31 @@ pub struct ProjectJob {
 impl ProjectJob {
     /// Reads the first layer of a kind from the job, with the state of the branch of `kit`.
     pub fn open(kit: &BranchKit<'_>, path: &Path, kind: &str) -> Result<ProjectJob, String> {
+        ProjectJob::open_at(kit, path, kind, None)
+    }
+
+    /// [`ProjectJob::open`] for the layer whose path inside the job is `rel`; the first one when there is none.
+    pub fn open_at(
+        kit: &BranchKit<'_>,
+        path: &Path,
+        kind: &str,
+        rel: Option<&str>,
+    ) -> Result<ProjectJob, String> {
         // the mark is taken before the layers are read: what another program saves after it is not written over
         let seen = mark_of(kit, path);
         let mut layers = suite::layers_of(path, kind)?;
         let out_of_date = suite::state(kit, path)?.out_of_date;
         let count = layers.len();
+        let at = match rel {
+            Some(rel) => layers
+                .iter()
+                .position(|l| l.rel == rel)
+                .ok_or_else(|| format!("{}: the job has no layer {rel}", path.display()))?,
+            None => 0,
+        };
         Ok(ProjectJob {
             path: path.to_path_buf(),
-            layer: layers.swap_remove(0),
+            layer: layers.swap_remove(at),
             layers: count,
             out_of_date,
             seen: seen?,

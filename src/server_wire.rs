@@ -22,6 +22,8 @@ pub struct Link {
     pub retries: u32,
     pub mdns: bool,
     pub max_answer_mib: u64,
+    /// The pinned certificates of an `https://` server, comma-separated; empty when none is saved.
+    pub tls_pin: String,
 }
 
 impl Link {
@@ -37,6 +39,7 @@ impl Link {
         set("server_retries", &self.retries.to_string())?;
         set("server_mdns", if self.mdns { "on" } else { "off" })?;
         set("server_max_answer_mib", &self.max_answer_mib.to_string())?;
+        set("server_tls_pin", &self.tls_pin)?;
         Ok(s)
     }
 }
@@ -121,6 +124,7 @@ mod tests {
             retries: 2,
             mdns: false,
             max_answer_mib: 8,
+            tls_pin: String::new(),
         }
     }
 

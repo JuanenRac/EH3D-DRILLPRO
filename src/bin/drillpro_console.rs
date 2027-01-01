@@ -5,7 +5,7 @@
 // =============================================================================
 //! DRILLPRO front end (console): the same screens in a terminal, with the keyboard and the mouse; no window system needed.
 //!
-//! Usage: `drillpro-console [FILE.NCD] [--lang en|es|it|de|fr|pt|zh|ja] [--data DIR] [--connection FILE] [--drill-format NAME] [--modern] [--dump]`
+//! Usage: `drillpro-console [FILE.NCD] [--lang en|es|it|de|fr|pt|zh|ja] [--data DIR] [--connection FILE] [--drill-format NAME] [--layer NAME] [--modern] [--dump]`
 //!
 //! The terminal must be at least 80 columns by 25 rows. `Ctrl+C` leaves at once.
 
@@ -16,6 +16,7 @@ use eh3d_drillpro::console;
 const SETTINGS: &str = "eh3d-drillpro.lang";
 const USAGE: &str = "\
 usage: drillpro-console [FILE.NCD] [options]
+\x20 --layer NAME         the drill layer of a project or archive with several, without asking
 \x20 --lang CODE          en, es, it, de, fr, pt, zh or ja
 \x20 --data DIR           the folder of the configuration and the tool table
 \x20 --connection FILE    another machine file
@@ -33,6 +34,9 @@ fn main() -> std::io::Result<()> {
         match eh3d_drillpro::protocol::connection::load(o.connection.as_deref()) {
             Ok(c) => app.set_connection(c),
             Err(e) => app.set_error(e),
+        }
+        if let Some(name) = &o.layer {
+            app.set_layer(name);
         }
         if let Some(f) = &o.file {
             app.load_file(f);

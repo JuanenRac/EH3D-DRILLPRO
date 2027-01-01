@@ -5,7 +5,7 @@
 // =============================================================================
 //! DRILLPRO front end (window).
 //!
-//! Usage: `drillpro [FILE.NCD] [--lang en|es|it|de|fr|pt|zh|ja] [--data DIR] [--connection FILE] [--drill-format NAME] [--modern] [--dump]`
+//! Usage: `drillpro [FILE.NCD] [--lang en|es|it|de|fr|pt|zh|ja] [--data DIR] [--connection FILE] [--drill-format NAME] [--layer NAME] [--modern] [--dump]`
 //!
 //! The classic screens of the MS-DOS program are the default; `--modern` starts the menu-driven interface.
 //! Without `--data` the files are looked for in the current folder, the folder of the program and the user's
@@ -20,6 +20,7 @@ use eh3d_drillpro::gui;
 const SETTINGS: &str = "eh3d-drillpro.lang";
 const USAGE: &str = "\
 usage: drillpro [FILE.NCD] [options]
+\x20 --layer NAME         the drill layer of a project or archive with several, without asking
 \x20 --lang CODE          en, es, it, de, fr, pt, zh or ja
 \x20 --data DIR           the folder of the configuration and the tool table
 \x20 --connection FILE    another machine file
@@ -60,6 +61,9 @@ fn main() -> eframe::Result {
                 app.set_connection(c)
             }
             Err(e) => app.set_error(e),
+        }
+        if let Some(name) = &o.layer {
+            app.set_layer(name);
         }
         if let Some(f) = &o.file {
             app.load_file(f);
