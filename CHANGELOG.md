@@ -10,6 +10,7 @@ All notable changes to this project are documented here.
 
 ### Added
 
+- The words of the new error 18 of the node: the machine was stopped from the panel of the node.
 - **The certificate of the node of the drill head in the machine file:** `head_certificate` holds the SHA-256 fingerprint of the certificate of a node written `https://` in `head_address`; a wrong value is refused, and clearing it takes the line out of the file. Not tried on a board.
 
 ## [0.3.7] - Say how a job ended and keep within the limits
