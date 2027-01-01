@@ -1040,7 +1040,7 @@ impl<E: ClassicEngine> ClassicApp<E> {
             let Some(full) = full else {
                 return Flow::Stay;
             };
-            return match extract_to_temp(&path, &full) {
+            return match self.zips.take(&path, &full) {
                 Ok(p) => self.files_load(p),
                 Err(e) => {
                     d.info = Some(e.chars().take(44).collect());
@@ -1134,7 +1134,7 @@ impl<E: ClassicEngine> ClassicApp<E> {
                     format!("{}: no file of this kind in the archive", path.display())
                 })
             });
-        match first.and_then(|name| extract_to_temp(path, &name)) {
+        match first.and_then(|name| self.zips.take(path, &name)) {
             Ok(p) => self.load_file(&p),
             Err(e) => self.engine.set_error(e),
         }
@@ -2217,6 +2217,19 @@ impl<E: ClassicEngine> ClassicApp<E> {
     fn param_apply(&mut self, d: &ParamDlg) -> Result<(), String> {
         let route = self.engine.kind() == Kind::Route;
         let num = |i: usize| -> f64 { d.values[i].trim().parse().unwrap_or(0.0) };
+        // the connection chosen in its window is checked and written into the machine file before anything else changes: when it cannot be, the
+        // window stays open and Abort leaves every value as it was
+        let connection = if d.conn.dirty {
+            let config = d
+                .conn
+                .config(&self.engine.connection())
+                .map_err(|why| self.t(why).to_string())?;
+            crate::protocol::connection::save_connection(self.machine_file.as_deref(), &config)
+                .map_err(|_| self.t(CText::ConnNoSave).to_string())?;
+            Some(config)
+        } else {
+            None
+        };
         // the format of the drill files is not a key of the machine file: it has its own file in the data folder
         let format = d.formats.get(d.format).copied().flatten();
         if format != self.engine.drill_format() {
@@ -2252,15 +2265,8 @@ impl<E: ClassicEngine> ClassicApp<E> {
         }
         self.engine.settings_changed();
         self.dirty = true;
-        // the connection chosen in its window is applied to the program and written into the machine file
-        if d.conn.dirty {
-            let config = d
-                .conn
-                .config(&self.engine.connection())
-                .map_err(|why| self.t(why).to_string())?;
-            self.engine.set_connection(config.clone());
-            crate::protocol::connection::save_connection(self.machine_file.as_deref(), &config)
-                .map_err(|_| self.t(CText::ConnNoSave).to_string())?;
+        if let Some(config) = connection {
+            self.engine.set_connection(config);
         }
         Ok(())
     }
@@ -2676,11 +2682,9 @@ impl<E: ClassicEngine> ClassicApp<E> {
     /// Opens the window of the connection over the Parameter window, starting from the connection the program has now.
     fn conn_open(&mut self, d: &mut ParamDlg) {
         d.conn.commit();
-        let dirty = d.conn.dirty;
-        d.conn = super::connect::ConnState::from_config(&self.engine.connection());
-        if dirty {
-            // what was chosen before in this window stays: only the program's own values are read again when nothing was chosen
-            d.conn.dirty = true;
+        // what was chosen before in this window stays: the program's own values are read again only when nothing was chosen
+        if !d.conn.dirty {
+            d.conn = super::connect::ConnState::from_config(&self.engine.connection());
         }
         d.conn.open = true;
         d.error = None;
@@ -3223,12 +3227,47 @@ const TOOL_PAGE: usize = 15;
 /// A heading of the Tool Data table: column, text, and the unit line (column, text) under it.
 type Heading = (usize, CText, Option<(usize, &'static str)>);
 
-/// Takes a file of a job archive out into the work folder of this run and says where it went.
-pub(crate) fn extract_to_temp(archive: &std::path::Path, name: &str) -> Result<PathBuf, String> {
-    let dir = std::env::temp_dir().join(format!("eh3d-zip-{}", std::process::id()));
-    eh3d_archive::Archive::open(archive)
-        .and_then(|mut a| a.extract(name, &dir))
-        .map_err(String::from)
+/// The work folder where the files of job archives are taken out: one for each owner, gone with it.
+pub(crate) struct Extracts(PathBuf);
+
+impl Extracts {
+    pub(crate) fn new() -> Self {
+        static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let dir = std::env::temp_dir().join(format!("eh3d-zip-{}-{n}", std::process::id()));
+        // what a run before left under the same number is not mixed with the files of this one
+        let _ = std::fs::remove_dir_all(&dir);
+        Extracts(dir)
+    }
+
+    /// Takes a file of a job archive out and says where it went.
+    pub(crate) fn take(&self, archive: &std::path::Path, name: &str) -> Result<PathBuf, String> {
+        eh3d_archive::Archive::open(archive)
+            .and_then(|mut a| a.extract(name, &self.0))
+            .map_err(String::from)
+    }
+}
+
+impl Drop for Extracts {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+#[cfg(test)]
+mod extract_tests {
+    use super::Extracts;
+
+    #[test]
+    fn the_folder_of_the_files_taken_out_goes_with_its_owner() {
+        let (one, other) = (Extracts::new(), Extracts::new());
+        assert_ne!(one.0, other.0);
+        let dir = one.0.clone();
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("board.ncd"), b"x").unwrap();
+        drop(one);
+        assert!(!dir.exists());
+    }
 }
 
 /// A path that fits `width` cells: a long one keeps its end (the folder one is in), after `~`.
@@ -3350,5 +3389,70 @@ mod panel_step_tests {
         );
         a.handle(Input::Enter);
         assert_eq!(a.panel.map(|p| p.pitch_mm), Some((20.0, 30.0)));
+    }
+}
+
+#[cfg(test)]
+mod parameter_tests {
+    use super::*;
+    use crate::protocol::connection::Kind as Way;
+
+    fn app(name: &str) -> (ClassicApp, PathBuf) {
+        let dir =
+            std::env::temp_dir().join(format!("eh3d-drillpro-par-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        for f in ["DRILLPRO.DCF", "DRILLPRO.FMT", "DRILLPRO.DTD"] {
+            std::fs::copy(
+                std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                    .join("testdata")
+                    .join(f),
+                dir.join(f),
+            )
+            .unwrap();
+        }
+        (ClassicApp::new(Lang::En, &dir), dir)
+    }
+
+    fn parameter(a: &mut ClassicApp) -> Box<ParamDlg> {
+        match a.open_parameter() {
+            Dialog::Parameter(d) => d,
+            _ => panic!("not the Parameter window"),
+        }
+    }
+
+    fn choose_usb(a: &ClassicApp, d: &mut ParamDlg) {
+        d.conn = super::super::connect::ConnState::from_config(&a.engine.connection());
+        let usb = super::super::connect::KINDS
+            .iter()
+            .position(|k| *k == Way::Usb)
+            .unwrap();
+        d.conn.set_kind(usb);
+        d.conn.vals[1] = "COM8".into();
+        d.conn.dirty = true;
+    }
+
+    #[test]
+    fn a_connection_that_cannot_be_saved_leaves_every_value_as_it_was() {
+        let (mut a, dir) = app("nosave");
+        // a folder where the machine file goes: it cannot be written
+        a.set_machine_file(Some(dir.clone()));
+        let before = a.engine.settings().unwrap().speed_xy;
+        let mut d = parameter(&mut a);
+        d.values[2] = (before.0 + 1).to_string();
+        choose_usb(&a, &mut d);
+        assert!(a.param_apply(&d).is_err());
+        assert_eq!(a.engine.settings().unwrap().speed_xy, before);
+        assert_eq!(a.engine.connection().kind, Way::Demo);
+    }
+
+    #[test]
+    fn the_connection_window_opened_again_keeps_what_was_chosen() {
+        let (mut a, _dir) = app("reopen");
+        let mut d = parameter(&mut a);
+        choose_usb(&a, &mut d);
+        a.conn_open(&mut d);
+        let chosen = d.conn.config(&a.engine.connection()).ok().unwrap();
+        assert_eq!((chosen.kind, chosen.usb_port.as_str()), (Way::Usb, "COM8"));
     }
 }

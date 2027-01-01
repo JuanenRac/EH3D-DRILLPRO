@@ -24,6 +24,9 @@ pub const FILE_NAME: &str = "eh3d-jobs.log";
 pub struct Record {
     path: PathBuf,
     max_bytes: u64,
+    name: String,
+    /// `bytes=N hash=H` of what the job is made from.
+    content: String,
     job: String,
     /// The item that ends each hole or path, in the order they are done.
     marks: Vec<usize>,
@@ -59,12 +62,11 @@ impl Record {
             .map(|n| n.to_string_lossy().to_string())
             .unwrap_or_default();
         let content = match std::fs::read(facts.file) {
-            Ok(bytes) => format!("bytes={} hash={:016x}", bytes.len(), fnv1a(&bytes)),
+            Ok(bytes) => content_of(&bytes),
             Err(_) => "bytes=? hash=?".to_string(),
         };
         let job = format!(
-            "file={} {content} offset={:.3},{:.3} thickness={:.3} {}={} left_out={} items={} estimate_s={:.0}",
-            quoted(&name),
+            "offset={:.3},{:.3} thickness={:.3} {}={} left_out={} items={} estimate_s={:.0}",
             facts.offset_mm.0,
             facts.offset_mm.1,
             facts.board_mm,
@@ -77,10 +79,18 @@ impl Record {
         Some(Record {
             path: folder.join(FILE_NAME),
             max_bytes: u64::from(tuning.job_log_max_kb) * 1024,
+            name,
+            content,
             job,
             marks: facts.marks.to_vec(),
             unit: facts.unit,
         })
+    }
+
+    /// Takes the size and the hash from `content` (what [`content_of`] gave when the file was loaded) instead of from the file as it is now on disk.
+    pub fn with_content(mut self, content: &str) -> Record {
+        self.content = content.to_string();
+        self
     }
 
     /// Writes the line of the start and gives what writes the line of the end.
@@ -95,11 +105,13 @@ impl Record {
             .and_then(|p| p.file_stem().map(|s| s.to_string_lossy().to_string()))
             .unwrap_or_else(|| "unknown".to_string());
         self.write(&format!(
-            "{} start run={run:x} program={} engine={} connection={} {}",
+            "{} start run={run:x} program={} engine={} connection={} file={} {} {}",
             utc(now),
             quoted(&program),
             env!("CARGO_PKG_VERSION"),
             quoted(connection),
+            quoted(&self.name),
+            self.content,
             self.job
         ));
         Open {
@@ -154,6 +166,11 @@ impl Open {
         }
         self.record.write(&line);
     }
+}
+
+/// `bytes=N hash=H` of what a job is made from, as the record writes it.
+pub fn content_of(bytes: &[u8]) -> String {
+    format!("bytes={} hash={:016x}", bytes.len(), fnv1a(bytes))
 }
 
 /// A value in double quotes, on one line whatever it holds.
@@ -257,6 +274,23 @@ mod tests {
         );
         assert!(
             lines[1].ends_with("reason=\"running the job: no answer\""),
+            "{text}"
+        );
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn the_record_keeps_what_was_loaded_when_the_file_changes() {
+        let d = folder("loaded");
+        let file = d.join("board.drl");
+        std::fs::write(&file, b"abc").unwrap();
+        let loaded = content_of(b"abc");
+        std::fs::write(&file, b"changed since").unwrap();
+        let record = Record::new(&d, &Tuning::default(), facts(&file, &[2])).unwrap();
+        record.with_content(&loaded).begin("demo");
+        let text = std::fs::read_to_string(d.join(FILE_NAME)).unwrap();
+        assert!(
+            text.contains("file=\"board.drl\" bytes=3 hash=e71fa2190541574b"),
             "{text}"
         );
         let _ = std::fs::remove_dir_all(&d);

@@ -207,6 +207,8 @@ pub fn head_certificate_value(text: &str) -> Option<String> {
 /// error, so a typo is never taken for a setting.
 pub fn parse(text: &str) -> Result<ConnectionConfig, String> {
     let mut c = ConnectionConfig::default();
+    // an editor may put a byte order mark in front of the first line
+    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
     for (n, raw) in text.lines().enumerate() {
         let line = raw.trim();
         if line.is_empty() || line.starts_with('#') || line.starts_with(';') {
@@ -215,7 +217,13 @@ pub fn parse(text: &str) -> Result<ConnectionConfig, String> {
         let Some((key, value)) = line.split_once('=') else {
             return Err(format!("line {}: expected key = value", n + 1));
         };
-        let (key, value) = (key.trim().to_ascii_lowercase(), value.trim().to_string());
+        let key = key.trim().to_ascii_lowercase();
+        // a comment after the value, set apart by a space; a token or a sound may hold a '#' of its own
+        let value = match value.find(" #").or_else(|| value.find("\t#")) {
+            Some(at) if !key.ends_with("_token") && !key.starts_with("sound_") => &value[..at],
+            _ => value,
+        };
+        let value = value.trim().to_string();
         match key.as_str() {
             "connection" => {
                 c.kind = match value.to_ascii_lowercase().as_str() {
@@ -334,10 +342,16 @@ pub fn parse(text: &str) -> Result<ConnectionConfig, String> {
                 })?
             }
             "head_camera" => {
-                c.head_camera = matches!(
-                    value.to_ascii_lowercase().as_str(),
-                    "on" | "yes" | "true" | "1"
-                )
+                c.head_camera = match value.to_ascii_lowercase().as_str() {
+                    "on" | "true" | "yes" | "1" => true,
+                    "" | "off" | "false" | "no" | "0" => false,
+                    _ => {
+                        return Err(format!(
+                            "line {}: head_camera must be on or off, not '{value}'",
+                            n + 1
+                        ))
+                    }
+                }
             }
             "sound_finish" => c.sound_finish = crate::sound::SoundSetting::parse(&value),
             "sound_tool_change" => c.sound_tool_change = crate::sound::SoundSetting::parse(&value),
@@ -530,7 +544,7 @@ pub fn update_machine_file(old: &str, pairs: &[(&str, String)]) -> String {
     let absent = |i: usize| pairs[i].0 == "head_certificate" && pairs[i].1.is_empty();
     let mut done = vec![false; pairs.len()];
     let mut out = Vec::new();
-    for line in old.lines() {
+    for line in old.strip_prefix('\u{feff}').unwrap_or(old).lines() {
         let t = line.trim();
         let key = (!t.starts_with('#') && !t.starts_with(';'))
             .then(|| t.split_once('='))
@@ -554,6 +568,17 @@ pub fn update_machine_file(old: &str, pairs: &[(&str, String)]) -> String {
     out.join("\n") + "\n"
 }
 
+/// Whether a line of the machine file sets `key`.
+fn has_key(text: &str, key: &str) -> bool {
+    text.trim_start_matches('\u{feff}').lines().any(|line| {
+        let t = line.trim();
+        !t.starts_with('#')
+            && !t.starts_with(';')
+            && t.split_once('=')
+                .is_some_and(|(k, _)| k.trim().eq_ignore_ascii_case(key))
+    })
+}
+
 /// Writes the connection of `config` into the machine file at `path` (the default one when `None`), keeping every other line, and makes the folder.
 pub fn save_connection(path: Option<&Path>, config: &ConnectionConfig) -> io::Result<()> {
     let file = path.map(Path::to_path_buf).unwrap_or_else(default_path);
@@ -563,10 +588,15 @@ pub fn save_connection(path: Option<&Path>, config: &ConnectionConfig) -> io::Re
         Err(e) if e.kind() == io::ErrorKind::NotFound => None,
         Err(e) => return Err(e),
     };
-    let text = update_machine_file(
-        old.as_deref().unwrap_or_default(),
-        &config.machine_file_pairs(),
-    );
+    let mut pairs = config.machine_file_pairs();
+    // an address that was taken away while another connection is chosen is not among the pairs: the line that is there is emptied
+    for key in ["node_address", "server_address", "head_address"] {
+        let written = old.as_deref().is_some_and(|text| has_key(text, key));
+        if written && !pairs.iter().any(|(k, _)| *k == key) {
+            pairs.push((key, String::new()));
+        }
+    }
+    let text = update_machine_file(old.as_deref().unwrap_or_default(), &pairs);
     if let Some(dir) = file.parent() {
         std::fs::create_dir_all(dir)?;
     }
@@ -743,5 +773,24 @@ mod machine_file_tests {
             (Kind::Node, "192.168.0.50:5800")
         );
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_mark_a_comment_and_a_cleared_address_are_read_and_kept_as_written() {
+        let c = parse("\u{feff}connection = node   # the shop\nnode_address = 10.0.0.1:1 # old\nnode_token = a #b\n")
+            .unwrap();
+        assert_eq!(c.kind, Kind::Node);
+        assert_eq!(c.node_address, "10.0.0.1:1");
+        assert_eq!(c.node_token, "a #b");
+        assert!(parse("head_camera = perhaps\n").is_err());
+        let dir = std::env::temp_dir().join(format!("eh3d-conn-clear-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("machine.cfg");
+        std::fs::write(&file, "node_address = 10.0.0.1:1\n").unwrap();
+        save_connection(Some(&file), &ConnectionConfig::default()).unwrap();
+        let back = load(Some(&file)).unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(back.node_address, "");
     }
 }

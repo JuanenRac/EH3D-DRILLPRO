@@ -16,10 +16,13 @@ use crate::texts::{tr, Text};
 /// The file of the data folder that keeps the choice.
 pub const FILE: &str = "DRILLPRO.FMT";
 
-/// The choice kept in `data_dir`: the first line that is not empty and not a `#` comment. No file is no choice; a line that is no format gives it as the error.
+/// The choice kept in `data_dir`: the first line that is not empty and not a `#` comment. No file is no choice; a file that cannot be read gives why, and a line that is
+/// no format gives it as the error.
 pub fn load(data_dir: &Path) -> Result<Option<NumberFormat>, String> {
-    let Ok(text) = std::fs::read_to_string(data_dir.join(FILE)) else {
-        return Ok(None);
+    let text = match std::fs::read_to_string(data_dir.join(FILE)) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(e.to_string()),
     };
     let line = text
         .lines()
@@ -31,13 +34,20 @@ pub fn load(data_dir: &Path) -> Result<Option<NumberFormat>, String> {
 
 /// Keeps `chosen` in `data_dir` (`None`: ask, that is, refuse a file that does not declare its format).
 pub fn save(data_dir: &Path, chosen: Option<NumberFormat>) -> std::io::Result<()> {
-    std::fs::write(
-        data_dir.join(FILE),
+    // written beside and then put in its place, so that a write that is cut short leaves the choice of before
+    let part = data_dir.join(format!("{FILE}.{}.tmp", std::process::id()));
+    let kept = std::fs::write(
+        &part,
         format!(
             "# Format of the drill files that do not declare one: ask, mils, inch-2.4-tz, inch-2.4-lz, metric-3.3-tz, metric-3.3-lz\n{}\n",
             NumberFormat::setting(chosen)
         ),
     )
+    .and_then(|()| std::fs::rename(&part, data_dir.join(FILE)));
+    if kept.is_err() {
+        let _ = std::fs::remove_file(&part);
+    }
+    kept
 }
 
 /// What is said after a file is refused for its format: how to choose one, in the language of the screen.
@@ -94,6 +104,26 @@ pub fn wrap(text: &str, width: usize) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_kept_format_that_cannot_be_read_is_said_when_the_program_starts() {
+        let dir = std::env::temp_dir().join(format!("eh3d-format-bad-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        assert_eq!(load(&dir), Ok(None));
+        std::fs::write(dir.join(FILE), "nonsense\n").unwrap();
+        let app = crate::app::App::new(Lang::En, &dir);
+        let said = app.error.clone().unwrap_or_default();
+        save(&dir, Some(NumberFormat::Mils)).unwrap();
+        let (kept, files) = (load(&dir), std::fs::read_dir(&dir).unwrap().count());
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(
+            said.starts_with(FILE) && said.contains("nonsense"),
+            "{said}"
+        );
+        assert_eq!(kept, Ok(Some(NumberFormat::Mils)));
+        assert_eq!(files, 1, "no temporary file is left");
+    }
 
     #[test]
     fn the_help_fits_the_chooser_in_every_language_and_nothing_is_chosen_first() {
