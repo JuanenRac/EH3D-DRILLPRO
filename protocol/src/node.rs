@@ -156,6 +156,8 @@ pub mod node_error {
     pub const LOCKED: u8 = 16;
     /// A new image is being installed.
     pub const UPDATE_BUSY: u8 = 17;
+    /// Somebody pressed the stop button of the panel of the node.
+    pub const PANEL_STOP: u8 = 18;
 }
 
 fn error_text(code: u8) -> &'static str {
@@ -177,6 +179,7 @@ fn error_text(code: u8) -> &'static str {
         15 => "the emergency stop of the node is pressed",
         16 => "the node is locked after too many wrong tokens",
         17 => "the node is installing an update",
+        18 => "the machine was stopped from the panel of the node",
         _ => "unknown error",
     }
 }
@@ -632,6 +635,8 @@ mod tests {
         assert!(error_text(15).contains("emergency stop"));
         assert!(error_text(16).contains("locked"));
         assert!(error_text(17).contains("update"));
-        assert_eq!(error_text(18), "unknown error");
+        assert_eq!(node_error::PANEL_STOP, 18);
+        assert!(error_text(18).contains("panel"));
+        assert_eq!(error_text(19), "unknown error");
     }
 }
