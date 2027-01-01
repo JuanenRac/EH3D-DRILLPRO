@@ -155,3 +155,38 @@ fn a_link_without_faults_behaves_like_the_simulator() {
     wrapped.run(&plan).unwrap();
     assert_eq!(plain.transport().sent, wrapped.transport().inner().sent);
 }
+
+struct Asked(bool);
+
+impl eh3d_drillpro_protocol::execute::Hooks for Asked {
+    fn pause(&mut self, _pause: eh3d_drillpro_protocol::job::Pause) -> bool {
+        true
+    }
+    fn progress(&mut self, _next: usize, _total: usize) {}
+    fn cancelled(&mut self) -> bool {
+        self.0
+    }
+}
+
+#[test]
+fn a_stop_that_cannot_be_sent_is_not_told_as_a_cancelled_run() {
+    // the handshake writes four bytes, then the cable is out
+    let link = FaultyLink::new(Simulator::default()).with(Fault::CablePulled { after: 4 });
+    let mut m = armed(link);
+    let items = [eh3d_drillpro_protocol::job::Item::Steps(rapid_xy(
+        (0.0, 0.0),
+        (5.0, 5.0),
+        &Geometry::default(),
+    ))];
+    let r = eh3d_drillpro_protocol::execute::run_items(&mut m, &items, &mut Asked(true));
+    assert!(matches!(r, Err(MachineError::StopNotConfirmed(_))), "{r:?}");
+    assert!(m.stop_failure().is_some());
+
+    let mut ok = armed(FaultyLink::new(Simulator::default()));
+    let r = eh3d_drillpro_protocol::execute::run_items(&mut ok, &items, &mut Asked(true));
+    assert!(
+        matches!(r, Ok(eh3d_drillpro_protocol::execute::Outcome::Cancelled)),
+        "{r:?}"
+    );
+    assert_eq!(ok.stop_failure(), None);
+}

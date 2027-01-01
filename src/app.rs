@@ -2098,20 +2098,20 @@ impl App {
             hold,
             crate::hold::Hold::Paused { .. } | crate::hold::Hold::SpindleRestarted
         ) || silent.is_some();
+        // a failure takes two lines, so its status moves up one
+        let failed = matches!(real, Some(RunState::Failed(_)));
         s.text(
             x + 2,
-            y + 2,
+            if failed { y + 1 } else { y + 2 },
             &status,
             if attention { RED } else { BLACK },
             WIN_BG,
         );
         if let Some(RunState::Failed(why)) = &real {
-            let max = w - 4;
-            let shown: String = crate::texts::failure_text(self.lang, why)
-                .chars()
-                .take(max)
-                .collect();
-            s.text(x + 2, y + 3, &shown, RED, WIN_BG);
+            let lines = crate::texts::failure_lines(self.lang, why, w - 4, 2);
+            for (row, line) in lines.iter().enumerate() {
+                s.text(x + 2, y + 2 + row, line, RED, WIN_BG);
+            }
         }
         s.text(
             x + 2,
@@ -2315,6 +2315,14 @@ impl TextApp for App {
     }
     fn wants_quit(&self) -> bool {
         self.quit
+    }
+
+    fn keep_open(&mut self) -> bool {
+        self.quit = false;
+        if matches!(self.mode, Mode::ConfirmQuit) {
+            self.mode = Mode::Main;
+        }
+        true
     }
 }
 

@@ -24,7 +24,7 @@ use crossterm::terminal::{
 use crate::app::Input;
 use crate::i18n::fold_key;
 use crate::screen::{Screen, COLS, CONTINUATION, ROWS};
-use crate::textapp::{Guarded, KeyGuard, TextApp};
+use crate::textapp::{CloseGate, Guarded, KeyGuard, TextApp};
 
 /// The terminal's own 16 colours in the order of the CGA palette the screen uses (CGA blue is ANSI 4, and so on).
 const ANSI: [u8; 16] = [0, 4, 2, 6, 1, 5, 3, 7, 8, 12, 10, 14, 9, 13, 11, 15];
@@ -119,13 +119,35 @@ pub fn cell_at(col: u16, row: u16, origin: (u16, u16)) -> Option<(usize, usize)>
 /// Runs `app` in the terminal until it asks to quit or `Ctrl+C` is pressed. `settings` names the file that remembers
 /// the language.
 pub fn run<A: TextApp>(mut app: A, settings: &str) -> io::Result<()> {
+    crate::crash::stop_on_signals(restore_terminal);
     enable_raw_mode()?;
     let mut out = io::stdout();
     execute!(out, EnterAlternateScreen, EnableMouseCapture, Hide)?;
     let result = event_loop(&mut app, settings, &mut out);
-    let _ = execute!(out, Show, DisableMouseCapture, LeaveAlternateScreen);
-    let _ = disable_raw_mode();
+    restore_terminal();
+    let lang = app.lang();
+    // the application stops what it moves as it goes; a lost terminal comes here too, with no second asking
+    drop(app);
+    let done = crate::runner::stop_for_exit(crate::crash::STOP_LIMIT);
+    if !done || crate::runner::stops_undelivered() > 0 {
+        // not `eprintln!`, which panics when the terminal is gone
+        let _ = writeln!(
+            io::stderr(),
+            "{}",
+            crate::texts::tr(lang, crate::texts::Text::StopNotDelivered)
+        );
+    }
     result
+}
+
+fn restore_terminal() {
+    let _ = execute!(
+        io::stdout(),
+        Show,
+        DisableMouseCapture,
+        LeaveAlternateScreen
+    );
+    let _ = disable_raw_mode();
 }
 
 fn event_loop<A: TextApp>(app: &mut A, settings: &str, out: &mut io::Stdout) -> io::Result<()> {
@@ -133,6 +155,7 @@ fn event_loop<A: TextApp>(app: &mut A, settings: &str, out: &mut io::Stdout) -> 
     let mut last_frame = String::new();
     let mut lang = app.lang();
     let mut guard = KeyGuard::default();
+    let mut gate = CloseGate::default();
     loop {
         let size = crossterm::terminal::size()?;
         let origin = origin_for(size);
@@ -143,6 +166,7 @@ fn event_loop<A: TextApp>(app: &mut A, settings: &str, out: &mut io::Stdout) -> 
             format!("\x1b[2J\x1b[1;1H{said}")
         } else {
             app.render(&mut screen);
+            gate.show(&mut screen, app.lang(), crate::runner::stops_undelivered());
             ansi_frame(&screen, origin)
         };
         if frame != last_frame {
@@ -155,7 +179,7 @@ fn event_loop<A: TextApp>(app: &mut A, settings: &str, out: &mut io::Stdout) -> 
             last_frame = frame;
         }
         let busy = app.tick();
-        if app.wants_quit() {
+        if app.wants_quit() && gate.quit(app, crate::runner::stops_undelivered()) {
             return Ok(());
         }
         if app.lang() != lang {
@@ -167,7 +191,13 @@ fn event_loop<A: TextApp>(app: &mut A, settings: &str, out: &mut io::Stdout) -> 
             match event::read()? {
                 Event::Key(k) => {
                     if k.code == KeyCode::Char('c') && k.modifiers.contains(KeyModifiers::CONTROL) {
-                        return Ok(());
+                        // a release of the same keys is not a second asking
+                        if k.kind != KeyEventKind::Release
+                            && gate.close(crate::runner::stops_undelivered())
+                        {
+                            return Ok(());
+                        }
+                        continue;
                     }
                     if k.code == KeyCode::Char('s') && k.modifiers.contains(KeyModifiers::CONTROL) {
                         app.save_project();

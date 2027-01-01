@@ -166,6 +166,11 @@ pub trait Transport {
     fn abort_link(&mut self) -> io::Result<()> {
         Ok(())
     }
+    /// Whether a successful [`Transport::abort_link`] has by itself switched off the drivers and the spindle, so that the far end refusing the bytes that
+    /// would do the same does not leave a stop unconfirmed. True for a node only.
+    fn abort_cuts_outputs(&self) -> bool {
+        false
+    }
     /// Sets the spindle of the node (speed in rpm, 0 stops it; `reverse` for the other direction). Only a node has one.
     fn set_spindle(&mut self, rpm: u32, reverse: bool) -> io::Result<()> {
         let _ = (rpm, reverse);
@@ -212,6 +217,9 @@ impl<T: Transport + ?Sized> Transport for Box<T> {
     }
     fn abort_link(&mut self) -> io::Result<()> {
         (**self).abort_link()
+    }
+    fn abort_cuts_outputs(&self) -> bool {
+        (**self).abort_cuts_outputs()
     }
 }
 

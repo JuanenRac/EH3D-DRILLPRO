@@ -6,7 +6,7 @@
 //! User-visible texts of DRILLPRO in the eight supported languages.
 //! Order: English (default), Spanish, Italian, German, French, Portuguese, Chinese, Japanese.
 
-use crate::i18n::Lang;
+use crate::i18n::{cell_width, str_width, Lang};
 use crate::translations;
 
 translations! { Text, tr, ALL_TEXTS;
@@ -96,6 +96,8 @@ translations! { Text, tr, ALL_TEXTS;
     Stopped => ["Stopped (drivers off)", "Detenido (drivers apagados)", "Fermato (driver spenti)", "Gestoppt (Treiber aus)", "Arrêté (drivers coupés)", "Parado (drivers desligados)", "已停止（驱动器已关闭）", "停止しました（ドライバ off）"],
     ServerSilent => ["Server not answering. Esc: stop", "El servidor no responde. Esc: detener", "Il server non risponde. Esc: ferma", "Server antwortet nicht. Esc: stoppen", "Serveur muet. Échap : arrêter", "Servidor sem resposta. Esc: parar", "服务器无响应。Esc：停止", "サーバー応答なし。Esc：停止"],
     ServerSilentLeave => ["No answer: may still run. Esc: leave", "Sin respuesta: puede seguir. Esc: salir", "Nessuna risposta: può continuare. Esc: esci", "Keine Antwort: läuft evtl. weiter. Esc: zurück", "Sans réponse : peut continuer. Échap : quitter", "Sem resposta: pode continuar. Esc: sair", "无响应：可能仍在运行。Esc：退出", "応答なし：動作中の可能性。Esc：戻る"],
+    StopNotDelivered => ["STOP NOT SENT: machine may run. Use E-stop. Close again to leave", "PARADA SIN ENTREGAR: use la seta. Cierre otra vez para salir", "STOP NON CONSEGNATO: usare il fungo. Chiudere ancora per uscire", "STOPP NICHT ZUGESTELLT: Not-Aus! Erneut schließen zum Beenden", "ARRÊT NON TRANSMIS : arrêt d'urgence ! Refermer pour quitter", "PARAGEM NÃO ENTREGUE: use a emergência. Feche de novo para sair", "停止指令未送达：请按急停。再次关闭即退出", "停止が未送達：非常停止を使用。もう一度閉じると終了"],
+    FailStopNotConfirmed => ["STOP NOT CONFIRMED: use the physical emergency stop", "PARADA NO CONFIRMADA: use la parada de emergencia física", "STOP NON CONFERMATO: usare l'arresto di emergenza fisico", "STOPP NICHT BESTÄTIGT: den Not-Aus an der Maschine benutzen", "ARRÊT NON CONFIRMÉ : utilisez l'arrêt d'urgence physique", "PARAGEM NÃO CONFIRMADA: use a paragem de emergência física", "停止未确认：请使用实体急停按钮", "停止未確認：本体の非常停止ボタンを使用してください"],
     LinkFailed => ["Connection failed", "Fallo de conexión", "Connessione fallita", "Verbindung fehlgeschlagen", "Échec de la connexion", "Falha na ligação", "连接失败", "接続に失敗しました"],
     LblLink => ["Link", "Enlace", "Collegamento", "Verbindung", "Liaison", "Ligação", "连接", "接続"],
     LblItems => ["Steps of the job", "Pasos del trabajo", "Passi del lavoro", "Arbeitsschritte", "Étapes du travail", "Passos do trabalho", "作业步骤", "作業ステップ"],
@@ -175,6 +177,10 @@ pub fn failure_text(lang: Lang, why: &str) -> String {
     if lang == Lang::En {
         return why.to_string();
     }
+    // what follows it is the cause, as it came
+    if let Some(cause) = why.strip_prefix(tr(Lang::En, Text::FailStopNotConfirmed)) {
+        return format!("{}{cause}", tr(lang, Text::FailStopNotConfirmed));
+    }
     if let Some(k) = FAILED_WHOLE.into_iter().find(|k| tr(Lang::En, *k) == why) {
         return tr(lang, k).to_string();
     }
@@ -202,4 +208,59 @@ pub fn failure_text(lang: Lang, why: &str) -> String {
         return format!("{path}: {}", tr(lang, Text::FailNoArchiveFile));
     }
     why.to_string()
+}
+
+/// [`failure_text`] cut into at most `rows` lines of `width` cells, for the windows that have a few short lines for it. A stop that is not
+/// confirmed is told from its own words on, without the step it happened in, so that "use the physical emergency stop" is never what gets cut.
+pub fn failure_lines(lang: Lang, why: &str, width: usize, rows: usize) -> Vec<String> {
+    let shown = failure_text(lang, why);
+    let shown = shown
+        .find(tr(lang, Text::FailStopNotConfirmed))
+        .map_or(shown.as_str(), |at| &shown[at..]);
+    let (mut lines, mut line) = (Vec::new(), String::new());
+    for word in shown.split_whitespace() {
+        if !line.is_empty() {
+            if str_width(&line) + 1 + str_width(word) <= width {
+                line.push(' ');
+                line.push_str(word);
+                continue;
+            }
+            lines.push(std::mem::take(&mut line));
+        }
+        // a word longer than a line (Chinese and Japanese have no spaces) goes on in the next
+        for c in word.chars() {
+            if !line.is_empty() && str_width(&line) + cell_width(c) > width {
+                lines.push(std::mem::take(&mut line));
+            }
+            line.push(c);
+        }
+    }
+    if !line.is_empty() {
+        lines.push(line);
+    }
+    lines.truncate(rows);
+    lines
+}
+
+#[cfg(test)]
+mod failure_lines_tests {
+    use super::*;
+
+    #[test]
+    fn a_stop_that_is_not_confirmed_is_never_cut_short_in_the_small_windows() {
+        let stop = tr(Lang::En, Text::FailStopNotConfirmed);
+        let running = tr(Lang::En, Text::FailRunning);
+        let why = format!("{running}: {stop} (the port is gone)");
+        for lang in Lang::ALL {
+            // the widths and the rows of the Offset Teach window and of the drilling window
+            for (width, rows) in [(41, 2), (52, 2)] {
+                let lines = failure_lines(lang, &why, width, rows);
+                assert!(lines.len() <= rows, "{lines:?}");
+                assert!(lines.iter().all(|l| str_width(l) <= width), "{lines:?}");
+                let together = lines.concat().replace(' ', "");
+                let whole = tr(lang, Text::FailStopNotConfirmed).replace(' ', "");
+                assert!(together.contains(&whole), "{lines:?}");
+            }
+        }
+    }
 }
