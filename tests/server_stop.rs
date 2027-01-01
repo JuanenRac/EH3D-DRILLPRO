@@ -160,3 +160,38 @@ fn leaving_the_screen_after_a_stop_still_delivers_it() {
         std::thread::sleep(Duration::from_millis(5));
     }
 }
+
+#[test]
+fn a_stop_left_behind_is_asked_for_as_long_as_the_program_runs_and_holds_the_close() {
+    // nothing takes the stop: neither the cancel nor the stop of the machine
+    let (server, run) = start(200, 503, 503);
+    until("the job is read", &run, || server.saw(JOB) >= 1);
+    run.cancel();
+    assert!(run.stop_undelivered());
+    drop(run);
+    // it used to give up after 120 askings, in silence
+    let t0 = Instant::now();
+    while server.saw(CANCEL) <= 130 {
+        assert!(
+            t0.elapsed() < Duration::from_secs(120),
+            "given up after {} askings",
+            server.saw(CANCEL)
+        );
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    assert!(eh3d_drillpro::runner::stops_undelivered() >= 1);
+    let mut gate = eh3d_drillpro::textapp::CloseGate::default();
+    assert!(!gate.close(eh3d_drillpro::runner::stops_undelivered()));
+    // asking again leaves anyway, after the warning
+    assert!(gate.close(eh3d_drillpro::runner::stops_undelivered()));
+    server.cancel.store(200, Ordering::SeqCst);
+}
+
+#[test]
+fn a_stop_the_server_took_no_longer_holds_the_close() {
+    let (server, run) = start(200, 200, 200);
+    until("the job is read", &run, || server.saw(JOB) >= 1);
+    run.cancel();
+    until("the stop is taken", &run, || !run.stop_undelivered());
+    assert!(server.saw(CANCEL) >= 1);
+}

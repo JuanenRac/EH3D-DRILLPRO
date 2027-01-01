@@ -578,6 +578,10 @@ impl Transport for NodeTransport {
         self.abort()
     }
 
+    fn abort_cuts_outputs(&self) -> bool {
+        true
+    }
+
     fn status(&mut self) -> io::Result<ModemStatus> {
         self.pump()?;
         self.fail_if_error()?;

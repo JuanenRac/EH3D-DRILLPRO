@@ -47,6 +47,8 @@ pub enum MachineError {
     NotArmed,
     Connect(ConnectError),
     Io(io::Error),
+    /// A stop was asked for and at least one of its orders did not leave this computer: the machine may still be moving or turning. The text says why.
+    StopNotConfirmed(String),
     /// A reference search ended without the home line (RI: all three axes on their switches) rising.
     HomeNotFound,
     /// The fault line of the control unit (DCD: overload or error) was up between two holes or paths of a job.
@@ -68,6 +70,12 @@ impl std::fmt::Display for MachineError {
             }
             MachineError::Connect(e) => write!(f, "connection failed: {e}"),
             MachineError::Io(e) => write!(f, "I/O error: {e}"),
+            MachineError::StopNotConfirmed(why) => {
+                write!(
+                    f,
+                    "STOP NOT CONFIRMED: use the physical emergency stop ({why})"
+                )
+            }
             MachineError::HomeNotFound => {
                 write!(f, "the reference search ended without the home signal")
             }
@@ -132,6 +140,8 @@ pub struct Machine<T: Transport> {
     search_hint: Option<(u32, u32)>,
     /// The first output latch as the bytes sent leave it (it holds the run bit of the spindle).
     latch_a: u8,
+    /// Why the last [`Machine::emergency_stop`] is not known to have left this computer.
+    stop_failure: Option<String>,
 }
 
 impl<T: Transport> Machine<T> {
@@ -146,6 +156,7 @@ impl<T: Transport> Machine<T> {
             tuning: crate::tuning::Tuning::default(),
             search_hint: None,
             latch_a: crate::latches::A_IDLE,
+            stop_failure: None,
         }
     }
 
@@ -232,21 +243,43 @@ impl<T: Transport> Machine<T> {
 
     /// Stops everything now: the queue held far from here is emptied, the stepper drivers are switched off and, when the spindle was started with the output
     /// latches, its run bit is released.
-    /// Works whether or not the machine is armed; the machine is disarmed afterwards.
+    /// Works whether or not the machine is armed; the machine is disarmed afterwards. Every order is tried even when an earlier one fails, and what
+    /// failed is kept for [`Machine::stop_failure`]. The control unit answers nothing to a stop: all that can be known is whether the orders left.
     pub fn emergency_stop(&mut self) {
         self.armed = false;
-        let _ = self.transport.abort_link();
-        let _ = self.transport.set_spindle(0, false);
-        // 0xC0 is the latch value that switches the drivers off; a transport that is not armed refuses it, which is fine
-        // because its abort has already done the same.
-        let _ = self.transport.write_byte(crate::bits::LATCH_B_IDLE);
+        let mut failed = None;
+        let aborted = self.transport.abort_link();
+        // a node that took the abort has switched everything off itself, and refuses the bytes below because it is disarmed
+        let cut_far_away = aborted.is_ok() && self.transport.abort_cuts_outputs();
+        if let Err(e) = aborted {
+            failed = Some(e.to_string());
+        }
+        match self.transport.set_spindle(0, false) {
+            // only a node has a spindle of its own
+            Err(e) if e.kind() != io::ErrorKind::Unsupported => failed = Some(e.to_string()),
+            _ => {}
+        }
+        // 0xC0 is the latch value that switches the drivers off
+        if let Err(e) = self.transport.write_byte(crate::bits::LATCH_B_IDLE) {
+            if !cut_far_away {
+                failed = Some(e.to_string());
+            }
+        }
         // the byte above does not reach the other latch, where the spindle was told to run; the auxiliary output stays as it is (it holds the chuck)
         if self.latch_a & A_SPINDLE_RUN != 0 {
             let off = self.latch_a & !(A_SPINDLE_RUN | A_LEVEL_MASK);
-            if self.transport.write_byte(off).is_ok() {
-                self.latch_a = off;
+            match self.transport.write_byte(off) {
+                Ok(()) => self.latch_a = off,
+                Err(e) if !cut_far_away => failed = Some(e.to_string()),
+                Err(_) => {}
             }
         }
+        self.stop_failure = failed;
+    }
+
+    /// Why the last [`Machine::emergency_stop`] is not confirmed, or `None` when all its orders were sent.
+    pub fn stop_failure(&self) -> Option<&str> {
+        self.stop_failure.as_deref()
     }
 
     pub fn is_armed(&self) -> bool {

@@ -2316,6 +2316,14 @@ impl TextApp for App {
     fn wants_quit(&self) -> bool {
         self.quit
     }
+
+    fn keep_open(&mut self) -> bool {
+        self.quit = false;
+        if matches!(self.mode, Mode::ConfirmQuit) {
+            self.mode = Mode::Main;
+        }
+        true
+    }
 }
 
 /// What the confirmation of a real machine says about the stroke: every tool of the job with how far its tip goes below the board (0.00: only to its
